@@ -1320,7 +1320,16 @@ function supBoxes(x,y,z,ry,s){const cc=Math.round(Math.cos(ry)),ss=Math.round(Ma
  for(let i=0;i<n-1;i++){const x0=supX(L,n,i),x1=supX(L,n,i+1),a=x0+.2,b=x1-.2;
   for(let k=0;k<SUPSEG;k++){const xm=lerp(a,b,(k+.5)/SUPSEG),h=lerp(s.hs[i],s.hs[i+1],(xm-x0)/(x1-x0));if(h>.35)add(xm,(b-a)/SUPSEG,-h,0);}}
  return out;}
-function supClash(bs){for(const e of decor){if(!e.boxes)continue;for(const a of e.boxes)for(const b of bs)if(a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0&&a.z0<b.z1&&a.z1>b.z0)return true;}return false;}
+/* only reject a beam that sits on the same wall line and overlaps along it; corners and opposite walls are fine */
+function supClash(x,y,z,ry,s){const sn2=Math.sin(ry),cs=Math.cos(ry),h=Math.max(...s.hs);
+ for(const e of decor){if(!e.sup)continue;
+  if(Math.abs(Math.sin(ry-e.ry))>.2)continue;
+  const dx=x-e.x,dz=z-e.z,perp=Math.abs(dx*sn2+dz*cs),along=Math.abs(dx*cs-dz*sn2);
+  if(perp>.6)continue;
+  if(along>=(s.L+e.sup.L)/2-.6)continue;
+  const eh=Math.max(...e.sup.hs);
+  if(Math.min(y,e.y)>Math.max(y-h,e.y-eh))return true;}
+ return false;}
 /* aim at the ground beside a room (or at the room): picks the nearest wall and snaps flush to its bottom edge */
 function supportTarget(res,q4){
  const o=D[sel][5],L=o.len,org=cam.position,hb=rayBoxes(org,cd,40),hg=rayGround(org,cd,60);let A=null;
@@ -1341,7 +1350,7 @@ function supportTarget(res,q4){
  res.p=new T.Vector3(px,best.by,pz);res.ry=ry;
  const s=supHeights(px,best.by,pz,ry,L);res.sup=s;
  if(s.bad){res.why=s.bad;return res;}
- if(supClash(supBoxes(px,best.by,pz,ry,s))){res.why='A support is already here';return res;}
+  if(supClash(px,best.by,pz,ry,s)){res.why='A support is already here';return res;}
  res.ok=true;return res;}
 /* rebuild the preview only when the column heights change */
 function updSupGhost(s){const k=s.L+'|'+s.hs.map(h=>h.toFixed(2)).join()+'|'+s.es.join();if(ghost&&ghost.userData.supKey===k)return;
