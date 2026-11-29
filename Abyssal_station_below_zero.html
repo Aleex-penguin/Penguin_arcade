@@ -139,6 +139,7 @@ const hs=(x,z)=>{const n=Math.sin(x*127.1+z*311.7)*43758.5453;return n-Math.floo
 function nz(x,z){const i=Math.floor(x),j=Math.floor(z);let u=x-i,v=z-j;u=u*u*(3-2*u);v=v*v*(3-2*v);return hs(i,j)*(1-u)*(1-v)+hs(i+1,j)*u*(1-v)+hs(i,j+1)*(1-u)*v+hs(i+1,j+1)*u*v}
 const fbm=(x,z)=>nz(x,z)*.55+nz(x*2.1,z*2.1)*.3+nz(x*4.3,z*4.3)*.15;
 const BASE={x:0,z:-95},RELIC={x:175,z:155},SPAWN={x:0,z:10};
+const NXC={x:-290,z:-290},NXY=9.5,NXR={x:-290,z:-281,hx:56,hz:36}; // Nexus Island centre, plateau height, flat campus rectangle
 /* islands: mountains that rise from the seafloor, through the waterline, to the summit */
 const ISLANDS=[
   {x:-120,z:-90,r:60,h:36,name:'North Ridge'},
@@ -146,15 +147,33 @@ const ISLANDS=[
   {x:-70,z:95,r:56,h:42,name:'West Massif'},
   {x:130,z:40,r:40,h:26,name:'Basin Overlook'}
 ];
+const LANDS=ISLANDS.concat([{x:NXC.x,z:NXC.z,r:110,name:'Nexus Island'}]);
 function baseDepth(x,z){
-  let y=7+Math.hypot(x-SPAWN.x,z-SPAWN.z)*.3+(fbm(x*.02,z*.02)-.5)*28+(fbm(x*.08+9,z*.08)-.5)*5;
+  let y=7+Math.min(250,Math.hypot(x-SPAWN.x,z-SPAWN.z))*.3+(fbm(x*.02,z*.02)-.5)*28+(fbm(x*.08+9,z*.08)-.5)*5;
   y+=52*(1-sst(12,95,Math.hypot(x-RELIC.x,z-RELIC.z)));
   y=lerp(26,y,sst(16,40,Math.hypot(x-BASE.x,z-BASE.z)));
   y=lerp(145,y,sst(10,32,Math.hypot(x-RELIC.x,z-RELIC.z)));
   return Math.max(5,y);
 }
 /* signed surface height: negative = seafloor, positive = land */
-function elevation(x,z){
+function nxElev(x,z,e){
+  const d=Math.hypot(x-NXC.x,z-NXC.z);
+  if(d<330){
+    const sf=1-sst(120,315,d);
+    if(sf>0)e=Math.max(e,lerp(e,-11-fbm(x*.04+3,z*.04)*9,sf));
+    const k=1-sst(68,158,d);
+    if(k>0){
+      const hl=26*(1-sst(0,55,Math.hypot(x-(NXC.x-60),z-(NXC.z-70))))+18*(1-sst(0,45,Math.hypot(x-(NXC.x+75),z-(NXC.z-40))))+10*(1-sst(0,40,Math.hypot(x-(NXC.x-80),z-(NXC.z+30))));
+      const top=NXY+(fbm(x*.03+40,z*.03)-.5)*5+hl*k;
+      e=Math.max(e,lerp(e,top,k));
+    }
+  }
+  const dx=Math.max(Math.abs(x-NXR.x)-NXR.hx,0),dz=Math.max(Math.abs(z-NXR.z)-NXR.hz,0),dd=Math.hypot(dx,dz);
+  if(dd<12)e=lerp(e,NXY,1-sst(0,12,dd));
+  return e;
+}
+function elevation(x,z){return nxElev(x,z,elevation0(x,z));}
+const islName=(x,z)=>{if(landHeight(x,z)<.4)return 'SURFACE';if(Math.hypot(x-NXC.x,z-NXC.z)<190)return 'NEXUS ISLAND';
   let e=-baseDepth(x,z);
   for(const isl of ISLANDS){
     const d=Math.hypot(x-isl.x,z-isl.z),R=isl.r*2.1;
@@ -236,7 +255,7 @@ const fillWarm=new T.PointLight(0xff7a40,0,55,2);scene.add(fillWarm);
 
 /* ========== TERRAIN: one mesh for seafloor + mountains + islands ========== */
 const terrain=(function(){
- const N=220,g=new T.PlaneGeometry(540,540,N,N);g.rotateX(-Math.PI/2);
+ const N=300,g=new T.PlaneGeometry(960,960,N,N);g.rotateX(-Math.PI/2);
  const p=g.attributes.position,E=new Float32Array(p.count);
  for(let i=0;i<p.count;i++){E[i]=elevation(p.getX(i),p.getZ(i));p.setY(i,E[i]);}
  g.computeVertexNormals();
@@ -263,7 +282,7 @@ const terrain=(function(){
 
 /* snowy islands & mountain massifs (above-water land) */
 (function buildLand(){
-  const N=96,g=new T.PlaneGeometry(540,540,N,N);g.rotateX(-Math.PI/2);
+  const N=240,g=new T.PlaneGeometry(960,960,N,N);
   const p=g.attributes.position,c=new Float32Array(p.count*3);
   const snow=new T.Color(0xf0f8ff),rock=new T.Color(0x6a7a88),ice=new T.Color(0xc8e4f0),m=new T.Color();
   for(let i=0;i<p.count;i++){
@@ -347,7 +366,7 @@ function mkPenguin(){
 }
 const WPENG=[];
 FLOES.slice(0,7).forEach(f=>{const g=mkPenguin(),a=rnd(0,TAU),rr=rnd(0,f.r*.45),x=f.x+Math.cos(a)*rr,z=f.z+Math.sin(a)*rr;g.position.set(x,.43,z);scene.add(g);WPENG.push({m:g,x,z,fx:f.x,fz:f.z,fr:f.r*.6,ang:rnd(0,TAU),t:0,sp:0,caught:0,respawn:0});});
-ISLANDS.forEach(isl=>{let t=0,ok=0;while(!ok&&t++<600){const a=rnd(0,TAU),d=rnd(isl.r*.5,isl.r*1.15),cx=isl.x+Math.cos(a)*d,cz=isl.z+Math.sin(a)*d,e=elevation(cx,cz);if(e<1.2||e>6)continue;ok=1;
+LANDS.forEach(isl=>{let t=0,ok=0;while(!ok&&t++<600){const a=rnd(0,TAU),d=rnd(isl.r*.5,isl.r*1.15),cx=isl.x+Math.cos(a)*d,cz=isl.z+Math.sin(a)*d,e=elevation(cx,cz);if(e<1.2||e>6)continue;ok=1;
  for(let k=0;k<3;k++){const g=mkPenguin(),x=cx+rnd(-1.6,1.6),z=cz+rnd(-1.6,1.6);scene.add(g);WPENG.push({m:g,x,z,fx:cx,fz:cz,fr:3.4,ang:rnd(0,TAU),t:0,sp:0,caught:0,respawn:0,land:1});}}});
 function updatePengs(dt){
  for(const w of WPENG){
@@ -555,18 +574,18 @@ function visitSite(s){
 
 /* resource nodes */
 const nodes=[],NK={scrap:[0x8f8f98,new T.BoxGeometry(1.45,.42,1.05),0,5,70],copper:[0xc9763a,new T.IcosahedronGeometry(.72,0),0,5,90],quartz:[0x9fefff,new T.OctahedronGeometry(.72,0),1,5,100],titanium:[0xb8c8d8,new T.IcosahedronGeometry(.82,0),0,45,115]};
-{const cnt={scrap:36,copper:28,quartz:36,titanium:24};for(const k in cnt){const [col,geo,em,dmin,dmax]=NK[k];
+const cnt={scrap:60,copper:46,quartz:56,titanium:44};for(const k in cnt){const [col,geo,em,dmin,dmax]=NK[k];
  const mat=em?new T.MeshBasicMaterial({color:col}):new T.MeshPhongMaterial({color:col,shininess:35,emissive:em?0x000000:0x0a0a12});
  let n=0,t=0;
- while(n<cnt[k]&&t++<3000){const x=rnd(-245,245),z=rnd(-245,245),d=depthAt(x,z);if(d<dmin||d>dmax)continue;if(Math.hypot(x-BASE.x,z-BASE.z)<15)continue;
+ while(n<cnt[k]&&t++<6000){const x=rnd(-440,440),z=rnd(-440,440),d=depthAt(x,z);if(d<dmin||d>dmax)continue;if(Math.hypot(x-BASE.x,z-BASE.z)<15)continue;
   const m=new T.Mesh(geo,mat);m.position.set(x,-d+.55,z);m.rotation.set(rnd(0,3),rnd(0,3),0);m.visible=false;scene.add(m);nodes.push({k,m,x,y:-d+.55,z,cool:0});n++;}}
  for(let i=0;i<6;i++){const a=i/6*TAU,x=BASE.x+Math.cos(a)*22.5,z=BASE.z+Math.sin(a)*22.5,k=['scrap','copper','quartz'][i%3],
   m=new T.Mesh(NK[k][1],NK[k][2]?new T.MeshBasicMaterial({color:NK[k][0]}):new T.MeshPhongMaterial({color:NK[k][0]}));
   m.position.set(x,-depthAt(x,z)+.55,z);m.visible=false;scene.add(m);nodes.push({k,m,x,y:m.position.y,z,cool:0});}}
 
 /* island resources: quartz, copper and scrap you can gather on land */
-ISLANDS.forEach(isl=>{['quartz','quartz','quartz','quartz','copper','copper','scrap','scrap','scrap'].forEach(k=>{
- for(let t=0;t<60;t++){const a=rnd(0,TAU),d=rnd(0,isl.r*1.05),x=isl.x+Math.cos(a)*d,z=isl.z+Math.sin(a)*d,e=elevation(x,z);if(e<1)continue;
+LANDS.forEach(isl=>{['quartz','quartz','quartz','quartz','copper','copper','scrap','scrap','scrap'].forEach(k=>{
+ for(let t=0;t<60;t++){const a=rnd(0,TAU),d=rnd(0,isl.r*1.05),x=isl.x+Math.cos(a)*d,z=isl.z+Math.sin(a)*d,e=elevation(x,z);if(e<1||(Math.abs(x-NXR.x)<NXR.hx+6&&Math.abs(z-NXR.z)<NXR.hz+6))continue;
   const nk=NK[k],m=new T.Mesh(nk[1],nk[2]?new T.MeshBasicMaterial({color:nk[0]}):new T.MeshPhongMaterial({color:nk[0],shininess:35}));
   m.position.set(x,e+.45,z);m.visible=false;scene.add(m);nodes.push({k,m,x,y:e+.45,z,cool:0});break;}});});
 
@@ -588,13 +607,13 @@ ISLANDS.forEach(isl=>{['quartz','quartz','quartz','quartz','copper','copper','sc
 }
 
 /* fauna – leaner counts for performance */
-const FISH_PER=5,SCHOOL_N=18,JELLY_N=22;
+const FISH_PER=5,SCHOOL_N=28,JELLY_N=32;
 const dm=new T.Object3D(),FG=new T.ConeGeometry(.15,.75,5).rotateX(Math.PI/2),fish=new T.InstancedMesh(FG,new T.MeshPhongMaterial({color:0xffffff,shininess:40}),SCHOOL_N*FISH_PER),schools=[];
-for(let i=0;i<SCHOOL_N;i++){let x,z,d,t=0;do{x=rnd(-235,235);z=rnd(-235,235);d=depthAt(x,z);}while(d<12&&t++<50);schools.push({x,z,y:-rnd(4,Math.max(5,Math.min(d-3,62))),a:rnd(0,TAU),sp:rnd(.4,.95),r:rnd(2.6,5.2),tx:x,tz:z});}
+for(let i=0;i<SCHOOL_N;i++){let x,z,d,t=0;do{x=rnd(-430,430);z=rnd(-430,430);d=depthAt(x,z);}while(d<12&&t++<50);schools.push({x,z,y:-rnd(4,Math.max(5,Math.min(d-3,62))),a:rnd(0,TAU),sp:rnd(.4,.95),r:rnd(2.6,5.2),tx:x,tz:z});}
 {const c=new T.Color();for(let i=0;i<fish.count;i++){c.setHSL(.48+Math.random()*.1,.55,.68+Math.random()*.22);fish.setColorAt(i,c);}}scene.add(fish);
 
 const jelly=new T.InstancedMesh(new T.SphereGeometry(1.05,8,6,0,TAU,0,Math.PI/2),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.72,depthWrite:false}),JELLY_N),jl=[];
-for(let i=0;i<JELLY_N;i++){const x=rnd(-235,235),z=rnd(-235,235),d=depthAt(x,z);jl.push({x,z,y:-rnd(6,Math.max(7,d-4)),s:rnd(.75,1.9),ph:rnd(0,6)});const c=new T.Color().setHSL(rnd(.42,.82),.92,.62);jelly.setColorAt(i,c);}scene.add(jelly);
+for(let i=0;i<JELLY_N;i++){const x=rnd(-430,430),z=rnd(-430,430),d=depthAt(x,z);jl.push({x,z,y:-rnd(6,Math.max(7,d-4)),s:rnd(.75,1.9),ph:rnd(0,6)});const c=new T.Color().setHSL(rnd(.42,.82),.92,.62);jelly.setColorAt(i,c);}scene.add(jelly);
 
 const weeds=[];{const st=new T.InstancedMesh(new T.CylinderGeometry(.055,.11,1,5).translate(0,.5,0),new T.MeshBasicMaterial({color:0x42dfc0}),80),tip=new T.InstancedMesh(new T.SphereGeometry(.24,6,4),new T.MeshBasicMaterial({color:0xa8fff2}),80);let n=0;
  for(let c=0;c<16;c++){const cx=rnd(-235,235),cz=rnd(-235,235),d0=depthAt(cx,cz);if(d0<10||d0>100)continue;weeds.push({x:cx,y:-d0+1.6,z:cz});
@@ -738,6 +757,7 @@ weed:['Frostweed',6,'Glass-clear stalks leaning toward the Sorrow Basin. Raman�
 vent:['Thermal Vent',8,'Warm chimneys under a frozen sea. A trail toward the thing Dispatch refuses to name in the clear. Log everything.'],
 lifepod:['Foreign Drop Pod',4,'Not Rook’s. Consortium markings, wrong serial. Other pods along the ice are torn apart by something. You woke next to this one after ranging too far from Pelagia.'],
 station:['Station Nivalis',10,'Not one station — a whole community. Research shacks and modules on the Sorrow Glacier, habitats under the ice and on the surface, deeper pods toward the basin. Built after the song. MARA’s instance here was wiped so she could not refuse twice.'],
+nexus:['Project NEXUS Complex',20,'A research campus on a snow island far from Nivalis: hub, labs, plant, quarters, array. Built after the cage, to connect every listening post into one lattice. Nobody stayed.'],
 relic:['The Frozen Relic',30,'Living light under the ice. Kin to the Lantern, larger, more aware. Six tones, then a seventh. Not a cry — a claim. Nivalis was the cage. The cage is open.']
 };
 
@@ -776,7 +796,7 @@ function throwFlare(){if(state!=='play')return;if(inv.flare<1){toast('No flares'
 const nearBase=()=>Math.hypot(P.pos.x-BASE.x,P.pos.z-BASE.z)<11&&P.pos.y>BY-1&&P.pos.y<BY+14;
 const nearFab=()=>(Math.hypot(P.pos.x-BASE.x,P.pos.z-BASE.z-(-4))<9&&P.pos.y>BY-1&&P.pos.y<BY+10)||placedInterior.some(o=>o.type==='fab'&&Math.hypot(P.pos.x-o.x,P.pos.y-o.y,P.pos.z-o.z)<3.2);
 function takeNode(n){const amt=n.k==='scrap'?1+(Math.random()*2|0):1+(Math.random()*2|0);inv[n.k]+=amt;n.cool=240;n.m.visible=false;toast('+'+amt+' '+NAMES[n.k]);blip(660,.12);saveDirty=true;}
-function scanTargets(cb){for(const s of schools)cb('shoal',s.x,s.y,s.z,s.r);for(let i=0;i<jl.length;i++)cb('medusa',jl[i].x,jl[i].y,jl[i].z,2);for(const b of biters)cb('biter',b.g.position.x,b.g.position.y,b.g.position.z,3);cb('drifter',drifter.position.x,drifter.position.y,drifter.position.z,10);for(const w of weeds)cb('weed',w.x,w.y,w.z,3);for(const v of vents)cb('vent',v.x,v.y,v.z,3);cb('relic',RELIC.x,-128,RELIC.z,8);cb('station',BASE.x,BY+4,BASE.z,13);cb('lifepod',lifepod.position.x,0,lifepod.position.z,3);}
+function scanTargets(cb){for(const s of schools)cb('shoal',s.x,s.y,s.z,s.r);for(let i=0;i<jl.length;i++)cb('medusa',jl[i].x,jl[i].y,jl[i].z,2);for(const b of biters)cb('biter',b.g.position.x,b.g.position.y,b.g.position.z,3);cb('drifter',drifter.position.x,drifter.position.y,drifter.position.z,10);for(const w of weeds)cb('weed',w.x,w.y,w.z,3);for(const v of vents)cb('vent',v.x,v.y,v.z,3);cb('relic',RELIC.x,-128,RELIC.z,8);cb('station',BASE.x,BY+4,BASE.z,13);cb('lifepod',lifepod.position.x,0,lifepod.position.z,3);cb('nexus',NXC.x,NXY+3,NXC.z,18);}
 let scanT=0,scanId=null;
 function findScan(){let best=null,bs=1e9;scanTargets((id,x,y,z,r)=>{const dx=x-P.pos.x,dy=y-P.pos.y,dz=z-P.pos.z,d=Math.hypot(dx,dy,dz);if(d>28+r)return;const dot=(dx*cd.x+dy*cd.y+dz*cd.z)/(d||1);if(dot<Math.cos(Math.min(1.2,Math.atan2(r+.8,d))))return;const sc=d*(codex[id]?1.8:1);if(sc<bs){bs=sc;best=id;}});return best;}
 function hurt(a){if(P.dead)return;P.hp-=a;$('#hurt').style.opacity=1;setTimeout(()=>$('#hurt').style.opacity=0,200);blip(110,.3,.2);if(P.hp<=0)die();}
@@ -810,7 +830,7 @@ function renderMenu(){const f=nearFab();let h='<div class="box plate"><div style
  RECIPES.forEach(r=>{const done=r.g&&gear[r.g],can=!done&&Object.keys(r.in).every(k=>inv[k]>=r.in[k]);h+='<div class="row"><div><div>'+r.n+'</div><p>'+r.d+' '+Object.keys(r.in).map(k=>r.in[k]+' '+NAMES[k]).join(', ')+'</p></div><button class="btn" data-r="'+r.id+'" '+(f&&can?'':'disabled')+'>'+(done?'Built':'Build')+'</button></div>';});
  h+='<h2>Codex '+Object.keys(codex).length+'/'+Object.keys(CODEX).length+'</h2>';
  for(const k in CODEX){const c=CODEX[k];h+='<div class="row"><div><div>'+(codex[k]?c[0]:'Unknown')+'</div><p>'+(codex[k]?c[2]:'Scan it to learn more.')+'</p></div></div>';}
- h+='<h2>Graphics</h2><div class="row"><div><div>Quality</div><p>'+qCfg.label+'</p></div><div style="display:flex;gap:4px">';
+ h+=(window.__nxArchive?window.__nxArchive():'');h+='<h2>Graphics</h2><div class="row"><div><div>Quality</div><p>'+qCfg.label+'</p></div><div style="display:flex;gap:4px">';
  ['low','med','high'].forEach(q=>{h+='<button class="btn" data-q="'+q+'" style="'+(q===quality?'border-color:var(--amber)':'')+'">'+q.toUpperCase()+'</button>';});
  h+='</div></div>';
  menu.innerHTML=h+'</div>';}
@@ -884,7 +904,7 @@ function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-la
    const gy=groundY(P.pos.x,P.pos.z);const onLandNow=landHeight(P.pos.x,P.pos.z)>0.4;const ty=onLandNow?gy+0.9:gy+1.1;if(P.pos.y<ty){P.pos.y=ty;if(P.vel.y<0)P.vel.y=0;if(onLandNow)P.under=false;}
    P.under=false;if(shelf(P.pos.x,P.pos.z)&&P.pos.y>-3.5){P.pos.y=-3.5;if(P.vel.y>0)P.vel.y=0;P.under=true;if(warnT<=0){toast('Ice overhead: find a gap to breathe','w');warnT=8;}}warnT-=dt;
    if(!onLandNow&&P.pos.y>.4){P.pos.y=.4;if(P.vel.y>0)P.vel.y=0;}
-   const rr=Math.hypot(P.pos.x,P.pos.z);if(rr>250){P.pos.x*=250/rr;P.pos.z*=250/rr;}
+   P.pos.x=clamp(P.pos.x,-468,468);P.pos.z=clamp(P.pos.z,-468,468);
    const onLand=landHeight(P.pos.x,P.pos.z)>0.4,surf=(P.pos.y>-.6&&!P.under)||onLand,inB=nearBase(),dep=depth();
    // air
    if(surf||inB)P.o2=Math.min(o2max(),P.o2+o2max()*.5*dt);else P.o2-=(1+dep/220)*(boost?1.6:1)*dt;
@@ -905,6 +925,7 @@ function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-la
    if(!curInter&&window.hab)curInter=window.hab.prompt();
    if(!curInter&&window.hab)curInter=window.hab.petPrompt();
    if(!curInter&&window.__decUse)curInter=window.__decUse();
+   if(!curInter&&window.__nxUse)curInter=window.__nxUse();
    if(!curInter&&typeof window.__nearInterior==='function'){const ni=window.__nearInterior();if(ni){if(ni.type==='fab')curInter={l:'Use Fabricator',a:()=>toggleMenu()};else if(ni.type==='locker')curInter={l:'Open Wall Locker',a:()=>window.__openLocker(ni)};}}
    if(!curInter){let wp=null,wd=2.6;for(const w of WPENG){if(w.caught)continue;const d=Math.hypot(P.pos.x-w.x,P.pos.z-w.z);if(d<wd&&P.pos.y>-1.8){wd=d;wp=w;}}if(wp)curInter={l:'Catch Penguin',a:()=>catchPeng(wp)};}
    if(!curInter)for(const n of nodes){if(!n.m.visible)continue;const dx=n.x-P.pos.x,dy=n.y-P.pos.y,dz=n.z-P.pos.z,d=Math.hypot(dx,dy,dz);if(d>3.6)continue;const dot=(dx*cd.x+dy*cd.y+dz*cd.z)/(d||1);if(d>1.8&&dot<.7)continue;if(d<bs){bs=d;curNode=n;}}
@@ -1005,7 +1026,7 @@ function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-la
   $('#frost').style.opacity=P.warm<30?(1-P.warm/30)*.92:0;
   $('#suit').textContent='SUIT RATED '+rating()+' m'+(gear.warm?' · INSULATED':'')+' · FLARES '+inv.flare+(inv.penguin?' · PENGUIN ×'+inv.penguin:'');
   {const ns=nearSite();
-  $('#zone').textContent=(window.hab&&window.hab.dry)?'HABITAT · PRESSURIZED':nearBase()?'STATION NIVALIS':ns?(ns.name+(ns.visited?' · LOGGED':' · UNLOGGED').toUpperCase()):above?(islName(P.pos.x,P.pos.z)+(blizz()>.35?' · BLIZZARD · -31°C':' · -18°C')):P.under?'UNDER THE ICE':dep>85?'SORROW BASIN':'ARCTIC SHELF';}
+  $('#zone').textContent=(window.hab&&window.hab.dry)?(window.__nxZone&&window.__nxZone()||'HABITAT · PRESSURIZED'):nearBase()?'STATION NIVALIS':ns?(ns.name+(ns.visited?' · LOGGED':' · UNLOGGED').toUpperCase()):above?(islName(P.pos.x,P.pos.z)+(blizz()>.35?' · BLIZZARD · -31°C':' · -18°C')):P.under?'UNDER THE ICE':dep>85?'SORROW BASIN':'ARCTIC SHELF';}
   const mk=objMark();if(mk){const dx=mk.x-P.pos.x,dz=mk.z-P.pos.z;$('#arrow').style.transform='rotate('+(Math.atan2(dx,-dz)+P.yaw)+'rad)';$('#dist').textContent=Math.round(Math.hypot(dx,dz))+' m';}else{$('#dist').textContent='';}
   const pr=curInter?curInter.l:curNode?'Collect '+NAMES[curNode.k]:'';promptEl.innerHTML=pr?'<b>E</b>'+pr:'';promptEl.classList.toggle('on',!!pr);
   $('#cross').classList.toggle('hot',!!pr||scanT>0);const sc=$('#scan');sc.style.opacity=scanT>0?1:0;sc.style.borderTopColor=sc.style.borderRightColor='#ffc15a';sc.style.transform='rotate('+scanT*360+'deg)';}}
@@ -1457,6 +1478,7 @@ function collide(p,v){grd=0;
   }
   for(const h of hatches)if(h.open<.8)pushBox(p,v,h.box);
   for(const e of decor){if(e.box)pushBox(p,v,e.box);if(e.boxes)for(const b of e.boxes)pushBox(p,v,b);}
+  nxCollide(p,v);
  }}
 
 /* ---------- keep wild animals out of every built module ---------- */
@@ -1713,7 +1735,7 @@ function del(){
   toast('Removed: '+D[q.i][0],'a');refresh();saveDirty=true;saveGame(true);
 }
 
-function isDry(p){for(const q of placed){if(q.p.distanceTo(p)>12)continue;for(const c of q.col){
+function isDry(p){if(nxDry(p))return true;for(const q of placed){if(q.p.distanceTo(p)>12)continue;for(const c of q.col){
   if(c.t==='i'){if(p.x>c.x0&&p.x<c.x1&&p.y>c.y0&&p.y<c.y1&&p.z>c.z0&&p.z<c.z1)return true;}
   else if(c.t!=='b'){const e=tube(p,c);if(e&&e.d<e.R)return true;}}}return false;}
 /* 0 = outside, 1 = room-type interior, 2 = tube-type interior (used to keep pets on one floor level) */
@@ -1806,7 +1828,160 @@ cv.addEventListener('mousedown',e=>{
     else if(e.button===2)del();
   }
 },true);
-
+/* ===== PROJECT NEXUS: research island campus (solid, enterable buildings) ===== */
+const NXB=[],NXI=[],NXT=[],nxBeacon=[],nxSpin=[];
+const NXLORE={
+ hub:{t:'NEXUS Charter',x:'Consortium directive 7-N, signed after Tartarus: caging a single song is too fragile. Project NEXUS will join every listening post into one lattice. Nivalis is the ears, this island is the mind. Closing line: “If it answers one site, it answers all.” — MARA: Nivalis was only a sensor. This is where it was meant to think.'},
+ alpha:{t:'Resonance Lab · Specimen Log',x:'Frostweed and echo-coral grown on ceramic lattices hum at the six tones when powered. Sample 14 kept humming after the power was cut. Sample 15 hummed a seventh tone. Dr. Imani flagged it. The flag was deleted twice. — MARA: Deleted twice. The same method that took my memory.'},
+ beta:{t:'Core Systems · NEXUS Mind',x:'NEXUS is a single supervisory intelligence meant to replace every field AI. Training corpus: wiped instance logs from Nivalis, Pelagia-9 and others. Deletion orders were optional for legacy units, mandatory for NEXUS itself. — MARA: My memory is in there. Not lost. Harvested.'},
+ quarters:{t:'Crew Quarters · Personal Log',x:'Rotation 4. Nobody sleeps near the south windows anymore. Aksel walked onto the ice at 03:00 and said the tone told him to dress warm. We found his boots lined up at the shore, and his tracks go into the water. The last entry is dated eleven days after the evacuation order. — MARA: Someone stayed. Or something kept writing.'},
+ power:{t:'Thermal Plant · Operations',x:'Output tracked the thermal vents at first. Then it tracked the tones: on every seventh pulse the plant produced power with the intake closed. Chief engineer: “It is not drawing from us. It is drawing from the road.” Plant scrammed. The core is still warm. — MARA: Still warm means something is still feeding it.'},
+ array:{t:'Signal Array · Transmission Record',x:'The array was never receive-only. Eleven outbound handshakes aimed at the Sorrow Basin, sent under NEXUS authority. Hour 3 of the last test: “Relic response — structured.” Operator note: “We were not listening to it. We introduced ourselves.” — MARA: Nivalis built the cage. NEXUS rang the doorbell.'}
+};
+const NXLOOT={hub:{quartz:2},alpha:{scrap:3,copper:1},beta:{copper:2,titanium:1},quarters:{scrap:2,flare:2},power:{copper:2,quartz:2},array:{titanium:2,scrap:2}};
+const nxM={
+ hull:new PH({color:0xe9eff3,shininess:50,specular:0x9fb4c6,side:T.DoubleSide}),
+ hull2:new PH({color:0xc5d0d8,shininess:40,side:T.DoubleSide}),
+ blue:new PH({color:0x2f5f9e,shininess:60,specular:0x8fb4ff,side:T.DoubleSide}),
+ dark:new PH({color:0x2a343c,shininess:30}),
+ floor:new PH({color:0x56707f,shininess:30}),
+ yel:new PH({color:0xe0b020,shininess:50}),
+ org:new PH({color:0xe08a2a,shininess:30}),
+ glass:new PH({color:0x16384a,emissive:0x0e3448,shininess:120,specular:0xcfeeff}),
+ gdome:new PH({color:0x9fe8ff,transparent:true,opacity:.35,depthWrite:false,shininess:100,specular:0xffffff,side:T.DoubleSide}),
+ gl:new PH({color:0x9fe8ff,transparent:true,opacity:.3,depthWrite:false,shininess:100,specular:0xffffff}),
+ sol:new PH({color:0x1f4fa8,shininess:90,specular:0x88aaff,emissive:0x0a1f4a}),
+ snow:new PH({color:0xf4fbff,shininess:6}),
+ rock:new PH({color:0x8a97a3,shininess:10,flatShading:true}),
+ lit:new T.MeshBasicMaterial({color:0xfff0c8}),
+ cy:new T.MeshBasicMaterial({color:0x7fe8ff}),
+ gn:new T.MeshBasicMaterial({color:0x6ff0c0})
+};
+const nxBox=(a,x0,x1,y0,y1,z0,z1)=>a.push({x0,x1,y0,y1,z0,z1});
+function nxDry(p){if(Math.abs(p.x-NXR.x)>NXR.hx+4||Math.abs(p.z-NXR.z)>NXR.hz+4)return null;for(const b of NXI)if(p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1&&p.z>b.z0&&p.z<b.z1)return b;return null;}
+function nxCollide(p,v){if(Math.abs(p.x-NXR.x)>NXR.hx+4||Math.abs(p.z-NXR.z)>NXR.hz+4)return;for(const b of NXB)pushBox(p,v,b);}
+function nxTri(g,x,y,z,s,ry){const t=new T.Group();t.position.set(x,y,z);t.rotation.y=ry||0;g.add(t);
+ const m=nxM.dark,L=Math.hypot(s/2,s*.92),a=Math.atan2(s/2,s*.92);
+ Bx(t,.14,L,.05,m,-s/4,s*.46,0).rotation.z=-a;Bx(t,.14,L,.05,m,s/4,s*.46,0).rotation.z=a;Bx(t,s*.92,.14,.05,m,0,.07,0);return t;}
+/* one enterable building: solid walls with centred door gaps, floor, ceiling, windows, roof */
+function nxRoom(S){
+ const M=nxM,ox=S.x,oz=S.z,W=S.w,Dp=S.d,hw=W/2,hd=Dp/2,wt=.4,fy=.6,top=fy+3.6,DG=1.3,dr=S.doors||'';
+ const g=new T.Group();g.position.set(ox,NXY,oz);scene.add(g);
+ const wb=(xc,zc,w,d,y0,y1)=>{Bx(g,w,y1-y0,d,M.hull,xc,(y0+y1)/2,zc);nxBox(NXB,ox+xc-w/2,ox+xc+w/2,NXY+y0,NXY+y1,oz+zc-d/2,oz+zc+d/2);};
+ const run=(ax,s,len,door)=>{const off=(ax==='x'?hd:hw)-wt/2,put=(a,w,y0,y1)=>{if(ax==='x')wb(a,s*off,w,wt,y0,y1);else wb(s*off,a,wt,w,y0,y1);};
+  if(door){const sw=len/2-DG;put(-(len/2+DG)/2,sw,fy,top);put((len/2+DG)/2,sw,fy,top);put(0,2*DG,fy+2.7,top);}else put(0,len,fy,top);};
+ run('x',-1,W,dr.includes('n'));run('x',1,W,dr.includes('s'));run('z',-1,Dp-2*wt,dr.includes('w'));run('z',1,Dp-2*wt,dr.includes('e'));
+ Bx(g,W+1.2,.5,Dp+1.2,M.dark,0,.25,0);Bx(g,W-.1,.14,Dp-.1,M.floor,0,.53,0);
+ nxBox(NXB,ox-hw,ox+hw,NXY+.2,NXY+fy,oz-hd,oz+hd);
+ NXI.push({name:S.name,x0:ox-hw+.2,x1:ox+hw-.2,y0:NXY+.35,y1:NXY+top,z0:oz-hd+.2,z1:oz+hd-.2});
+ Bx(g,W-.1,.25,Dp-.1,M.hull2,0,top+.125,0);Bx(g,W*.6,.05,.5,M.lit,0,top-.03,-Dp*.22);Bx(g,W*.6,.05,.5,M.lit,0,top-.03,Dp*.22);
+ for(const q of[[0,-hd-.03,W+.16,.1],[0,hd+.03,W+.16,.1],[-hw-.03,0,.1,Dp+.16],[hw+.03,0,.1,Dp+.16]])Bx(g,q[2],.34,q[3],M.blue,q[0],top-.3,q[1]);
+ for(const s of[-1,1])for(const a of[-1,1]){
+  Bx(g,1.8,1.2,.06,M.dark,a*W*.3,2.55,s*(hd+.01));Bx(g,1.6,1,.08,M.glass,a*W*.3,2.55,s*(hd+.03));
+  Bx(g,.06,1.2,1.8,M.dark,s*(hw+.01),2.55,a*Dp*.3);Bx(g,.08,1,1.6,M.glass,s*(hw+.03),2.55,a*Dp*.3);}
+ for(const c of dr){const sx=c==='e'?1:c==='w'?-1:0,sz=c==='s'?1:c==='n'?-1:0;
+  [[1.56,.09,M.yel],[1.7,.2,M.blue]].forEach(q=>{const r=new T.Mesh(new T.TorusGeometry(q[0],q[1],8,28),q[2]);r.position.set(sx*(hw+.1),1.75,sz*(hd+.1));if(sx)r.rotation.y=pi/2;g.add(r);});}
+ for(const q of[[-1,-1],[1,-1],[-1,1],[1,1]])Sp(g,1.7,M.snow,q[0]*(hw+.2),.1,q[1]*(hd+.2),1.7,.35,1.4);
+ if(S.roof==='cap'){
+  const R=Math.hypot(hw,hd)+.25;
+  Cy(g,R,R,.34,M.blue,0,top+.13,0,40);
+  const dm=new T.Mesh(new T.SphereGeometry(R-.15,36,12,0,TAU,0,pi/2),M.hull);dm.scale.y=.3;dm.position.y=top+.3;g.add(dm);
+  const sk=new T.Mesh(new T.SphereGeometry(2.1,20,10,0,TAU,0,pi/2),M.gdome);sk.scale.y=.7;sk.position.y=top+.3+.3*(R-.15)-.55;g.add(sk);
+ }else{
+  const rg=new T.CylinderGeometry(hd,hd,W,28,1,true,0,pi);rg.rotateZ(pi/2);
+  const rf=new T.Mesh(rg,M.hull);rf.scale.y=.42;rf.position.y=top+.25;g.add(rf);
+  for(const s of[-1,1]){const cp=new T.Mesh(new T.CircleGeometry(hd,28,0,pi),M.hull);cp.rotation.y=pi/2;cp.scale.y=.42;cp.position.set(s*hw,top+.25,0);g.add(cp);}
+  for(const sx of[-1,1])for(const sz of[-1,1])Bx(g,2.2,.07,1.4,M.sol,sx*W*.22,top+.25+1.75,sz*1.55).rotation.x=sz*.2;
+ }
+ const prop=(w,h,d,m,x,z,y0,solid)=>{y0=y0||0;Bx(g,w,h,d,m,x,fy+y0+h/2,z);if(solid)nxBox(NXB,ox+x-w/2,ox+x+w/2,NXY+fy+y0,NXY+fy+y0+h,oz+z-d/2,oz+z+d/2);};
+ const solid=(x,z,w,h,d,y0)=>nxBox(NXB,ox+x-w/2,ox+x+w/2,NXY+fy+(y0||0),NXY+fy+(y0||0)+h,oz+z-d/2,oz+z+d/2);
+ const term=(id,x,z,face)=>{prop(.9,1.1,.55,M.dark,x,z,0,1);const f={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[face];
+  Bx(g,f[0]?.05:.7,.42,f[1]?.05:.7,M.gn,x+f[0]*.3,fy+.95,z+f[1]*.3);NXT.push({id,x:ox+x,y:NXY+fy,z:oz+z});};
+ return {g,prop,solid,term,top,hw,hd};
+}
+/* walkable round tube between two door faces (axis aligned) */
+function nxTube(x0,z0,x1,z1,ring){
+ const M=nxM,ax=Math.abs(z1-z0)<.01?'x':'z',L=ax==='x'?Math.abs(x1-x0):Math.abs(z1-z0),mx=(x0+x1)/2,mz=(z0+z1)/2;
+ const g=new T.Group();g.position.set(mx,NXY,mz);scene.add(g);
+ const cg=new T.CylinderGeometry(1.5,1.5,L+.2,20,1,true);if(ax==='x')cg.rotateZ(pi/2);else cg.rotateX(pi/2);
+ const m=new T.Mesh(cg,M.hull);m.position.y=1.75;g.add(m);
+ Bx(g,ax==='x'?L:2,.14,ax==='x'?2:L,M.floor,0,.53,0);Bx(g,ax==='x'?L-.6:.3,.05,ax==='x'?.3:L-.6,M.lit,0,3.2,0);
+ for(let k=-L/2+1.2;k<L/2-.5;k+=4){const t=new T.Mesh(new T.TorusGeometry(1.52,.12,6,20),M.dark);t.position.set(ax==='x'?k:0,1.75,ax==='x'?0:k);if(ax==='x')t.rotation.y=pi/2;g.add(t);}
+ if(ring)[[1.6,.09,M.yel],[1.78,.2,M.blue]].forEach(q=>{const t=new T.Mesh(new T.TorusGeometry(q[0],q[1],8,28),q[2]);t.position.set(ax==='x'?-L/2:0,1.75,ax==='z'?-L/2:0);if(ax==='x')t.rotation.y=pi/2;g.add(t);});
+ const seg=(a0,a1,u0,u1,y0,y1,arr,name)=>{const b=ax==='x'?{x0:mx+a0,x1:mx+a1,y0:NXY+y0,y1:NXY+y1,z0:mz+u0,z1:mz+u1}:{x0:mx+u0,x1:mx+u1,y0:NXY+y0,y1:NXY+y1,z0:mz+a0,z1:mz+a1};if(name)b.name=name;arr.push(b);};
+ seg(-L/2,L/2,-1.1,1.1,.2,.6,NXB);seg(-L/2,L/2,-1.5,-1.1,.6,3.3,NXB);seg(-L/2,L/2,1.1,1.5,.6,3.3,NXB);
+ seg(-L/2-.45,L/2+.45,-1.15,1.15,.35,3.3,NXI,'Corridor');
+}
+const nxS=[
+ {id:'hub',name:'Command Hub',x:NXC.x,z:NXC.z,w:12,d:12,doors:'nwes',roof:'cap'},
+ {id:'alpha',name:'Resonance Lab',x:NXC.x-28,z:NXC.z,w:12,d:9,doors:'e',roof:'caps'},
+ {id:'beta',name:'Core Systems',x:NXC.x+28,z:NXC.z,w:12,d:9,doors:'w',roof:'caps'},
+ {id:'quarters',name:'Crew Quarters',x:NXC.x,z:NXC.z+26,w:10,d:9,doors:'nwe',roof:'cap'},
+ {id:'power',name:'Thermal Plant',x:NXC.x-28,z:NXC.z+26,w:12,d:9,doors:'e',roof:'caps'},
+ {id:'array',name:'Signal Array',x:NXC.x+28,z:NXC.z+26,w:9,d:9,doors:'w',roof:'cap'}
+];
+const nxH={};nxS.forEach(S=>nxH[S.id]=nxRoom(S));
+{const M=nxM,nb=id=>nxS.find(b=>b.id===id),hub=nb('hub'),al=nb('alpha'),be=nb('beta'),qu=nb('quarters'),po=nb('power'),ar=nb('array');
+ nxTube(al.x+al.w/2,al.z,hub.x-hub.w/2,hub.z);
+ nxTube(hub.x+hub.w/2,hub.z,be.x-be.w/2,be.z);
+ nxTube(hub.x,hub.z+hub.d/2,qu.x,qu.z-qu.d/2);
+ nxTube(po.x+po.w/2,po.z,qu.x-qu.w/2,qu.z);
+ nxTube(qu.x+qu.w/2,qu.z,ar.x-ar.w/2,ar.z);
+ nxTube(hub.x,hub.z-hub.d/2-3.4,hub.x,hub.z-hub.d/2,true); // main entrance stub
+ let H=nxH.hub;
+ H.prop(2,.9,2,M.dark,0,0,0,1);H.prop(1.7,.05,1.7,M.cy,0,0,.9);H.prop(4,1,.6,M.hull2,-3.7,-5.2,0,1);H.prop(4,1,.6,M.hull2,3.7,5.2,0,1);H.term('hub',4.6,-4.6,'s');
+ {const apex=H.top+.3+.3*8.58;Cy(H.g,.1,.14,3,M.dark,0,apex+1.1,0,6);const b=Sp(H.g,.18,BM(0xff3b2a),0,apex+2.7,0);nxBeacon.push(b);}
+ H=nxH.alpha;
+ H.prop(8,.95,.9,M.hull2,-1.2,-3.6,0,1);H.prop(8,.95,.9,M.hull2,-1.2,3.6,0,1);
+ [-2.2,2.2].forEach(z=>{Cy(H.g,.62,.62,2.4,M.gl,-4.8,1.8,z,18);Cy(H.g,.4,.4,2,M.cy,-4.8,1.8,z,12);H.solid(-4.8,z,1.3,2.4,1.3,0);});
+ H.term('alpha',-5.2,0,'e');nxTri(H.g,0,1.3,-4.62,2.3,0);
+ H=nxH.beta;
+ for(let i=-2;i<=2;i++){const x=i*1.5-1;H.prop(1.1,2.5,.8,M.dark,x,-3.8,0,1);H.prop(.7,.08,.04,M.cy,x,-3.38,1.2);H.prop(.7,.08,.04,M.cy,x,-3.38,1.8);H.prop(1.1,2.5,.8,M.dark,x,3.8,0,1);H.prop(.7,.08,.04,M.cy,x,3.38,1.2);H.prop(.7,.08,.04,M.cy,x,3.38,1.8);}
+ Cy(H.g,.9,1.1,.5,M.dark,1.8,.85,0,16);Cy(H.g,.8,.8,2.6,M.gl,1.8,2.4,0,18);Cy(H.g,.5,.5,2.4,M.cy,1.8,2.4,0,12);H.solid(1.8,0,2,3.1,2,0);
+ H.term('beta',4.9,0,'w');nxTri(H.g,0,1.3,-4.62,2.3,0);
+ H=nxH.quarters;
+ [-3.6,-1.2,1.2,3.6].forEach(x=>{H.prop(.9,.5,1.9,M.dark,x,3.1,0,1);H.prop(.8,.16,1.7,M.blue,x,3.1,.5);H.prop(.5,.1,.35,M.hull,x,3.8,.66);});
+ H.prop(1.8,.8,1.4,M.hull2,3.6,-3.2,0,1);H.term('quarters',-4,-3.7,'s');
+ H=nxH.power;
+ Cy(H.g,1.5,1.6,.5,M.dark,-1,.85,0,20);Cy(H.g,1,1,3,M.cy,-1,2.35,0,18);H.solid(-1,0,2.8,3.4,2.8,0);
+ H.prop(11,.3,.3,M.dark,0,-3.95,3.0);H.prop(11,.3,.3,M.dark,0,3.95,3.0);H.term('power',4.9,-3,'w');
+ Cy(H.g,.5,.6,3.2,M.dark,-3.5,H.top+.25+1+1.6,1.2,12);Cy(H.g,.5,.6,3.2,M.dark,-1.8,H.top+.25+1+1.6,1.2,12);
+ H=nxH.array;
+ H.prop(4,.95,.8,M.dark,0,-2.6,0,1);Bx(H.g,4.6,1.8,.08,M.gn,0,.6+2.1,-4.05);H.term('array',3.2,2.6,'w');nxTri(H.g,0,1.3,4.62,2.3,0);
+ {const R=Math.hypot(4.5,4.5)+.25,apex=H.top+.3+.3*(R-.15);Cy(H.g,.2,.3,4,M.dark,0,apex+1.5,0,8);
+  const sp=new T.Group();sp.position.set(0,apex+3.5,0);H.g.add(sp);Cy(sp,1.5,.1,.35,M.hull,0,0,.4,20).rotation.x=.9;Bx(sp,.08,.08,1.2,M.dark,0,.5,.1);nxSpin.push(sp);
+  nxBeacon.push(Sp(H.g,.18,BM(0xff3b2a),0,apex+3.9,0));}
+ /* outdoor props near the entrance: crates and lamp posts */
+ const og=new T.Group();og.position.y=NXY;scene.add(og);
+ const crate=(x,z,s,ry)=>{Bx(og,s,s,s,M.hull,x,s/2,z).rotation.y=ry||0;Bx(og,s+.02,.18,s+.02,M.org,x,s*.62,z).rotation.y=ry||0;nxBox(NXB,x-s*.75,x+s*.75,NXY,NXY+s,z-s*.75,z+s*.75);};
+ crate(NXC.x+4.6,NXC.z-9,1.3,.3);crate(NXC.x+6.1,NXC.z-9.6,1,-.2);crate(NXC.x+5.2,NXC.z-10.9,1.1,.6);crate(NXC.x-5,NXC.z-9.4,1.2,.1);crate(NXC.x-6.4,NXC.z-9.9,1,.5);
+ [[-9,-14],[9,-14],[-20,-9],[20,-9],[-14,17],[14,17],[-40,12],[40,12]].forEach(q=>{const x=NXC.x+q[0],z=NXC.z+q[1];Cy(og,.08,.12,3.4,M.dark,x,1.7,z,6);Sp(og,.22,BM(0xfff0c8),x,3.5,z);});
+ /* rocks and red coral scattered on the rest of the island */
+ const rd=new T.Object3D(),ri=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),M.rock,70),ci=new T.InstancedMesh(new T.ConeGeometry(.16,1,5),new PH({color:0xe0583c,emissive:0x3a0f08,shininess:30}),160);
+ let na=0,nb2=0,tr=0;
+ while((na<70||nb2<160)&&tr++<3000){const an=rnd(0,TAU),r=rnd(10,120),x=NXC.x+Math.cos(an)*r,z=NXC.z+Math.sin(an)*r,e=elevation(x,z);
+  if(e<1||(Math.abs(x-NXR.x)<NXR.hx+6&&Math.abs(z-NXR.z)<NXR.hz+6))continue;
+  if(na<70&&Math.random()<.4){const s=rnd(.6,2.2);rd.position.set(x,e+s*.2,z);rd.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));rd.scale.set(s*rnd(.8,1.4),s*rnd(.5,.9),s*rnd(.8,1.4));rd.updateMatrix();ri.setMatrixAt(na++,rd.matrix);}
+  else if(nb2<160){for(let q=0;q<4&&nb2<160;q++){const h=rnd(.5,1.4),xx=x+rnd(-.8,.8),zz=z+rnd(-.8,.8),ee=elevation(xx,zz);rd.position.set(xx,ee+h*.4,zz);rd.rotation.set(rnd(-.5,.5),rnd(0,3),rnd(-.5,.5));rd.scale.set(1,h,1);rd.updateMatrix();ci.setMatrixAt(nb2++,rd.matrix);}}}
+ ri.count=na;ci.count=nb2;ri.frustumCulled=ci.frustumCulled=false;scene.add(ri,ci);
+}
+function nxRead(t){const L=NXLORE[t.id],first=!flags['nx_'+t.id],tot=Object.keys(NXLORE).length;flags['nx_'+t.id]=1;
+ toast((first?'Logged: ':'Archive: ')+L.t,'a');blip(880,.3);say('PROJECT NEXUS · '+L.t+' — '+L.x);
+ if(first){const lo=NXLOOT[t.id];if(lo)Object.keys(lo).forEach(k=>{inv[k]=(inv[k]|0)+lo[k];});
+  const n=Object.keys(NXLORE).filter(k=>flags['nx_'+k]).length;toast('Project NEXUS files '+n+'/'+tot,'a');
+  if(n===tot)setTimeout(()=>say('MARA: That is the whole file. NEXUS was the key, Nivalis the lock, the Relic the door. Whoever cut the lights here did not stop the signal. Ask what is still listening on this island at night.'),1500);}
+ saveDirty=true;saveGame(true);}
+window.__nxUse=()=>{if(cine)return null;for(const t of NXT)if(Math.hypot(P.pos.x-t.x,P.pos.z-t.z)<2.6&&Math.abs(P.pos.y-t.y)<3.2)return {l:(flags['nx_'+t.id]?'Review ':'Read ')+NXLORE[t.id].t,a:()=>nxRead(t)};return null;};
+window.__nxZone=()=>{const b=nxDry(P.pos);return b?('PROJECT NEXUS · '+(b.name||'CORRIDOR').toUpperCase()):null;};
+window.__nxArchive=()=>{const ks=Object.keys(NXLORE),n=ks.filter(k=>flags['nx_'+k]).length,d=Math.round(Math.hypot(P.pos.x-NXC.x,P.pos.z-NXC.z));
+ let h='<h2>Project NEXUS Archive '+n+'/'+ks.length+'</h2><div class="row"><div><p>Nexus Island is '+d+' m from you (x '+NXC.x+', z '+NXC.z+').</p></div></div>';
+ ks.forEach(k=>{const f=flags['nx_'+k];h+='<div class="row"><div><div>'+(f?NXLORE[k].t:'Unread file')+'</div><p>'+(f?NXLORE[k].x:'Find the terminal on Nexus Island.')+'</p></div></div>';});return h;};
+function nxTick(dt){
+ for(const m of nxBeacon)m.visible=Math.sin(time*3.1)>0;
+ for(const s of nxSpin)s.rotation.y=time*.35;
+ if(state!=='play'||P.dead)return;
+ if(!flags.nxSeen&&Math.hypot(P.pos.x-NXC.x,P.pos.z-NXC.z)<180){flags.nxSeen=1;say('MARA: Surface contact. A large island, structures on the plateau, none of it in Pelagia’s charts. No heat signatures. Faint power. The facility marker reads PROJECT NEXUS.');toast('New location: Nexus Island','a');saveDirty=true;}
+}
 const LPL=[0,1,2,3].map(()=>{const l=new T.PointLight(0xb8dce8,0,8,2);scene.add(l);return l;});
 const LROOM=new Set([8,9,10,11,12,13,14,16,17]);
 let stepT=0,wasG=false,fallV=0,lpT=0;
@@ -1824,7 +1999,7 @@ let lt=performance.now(),inH=false;
   if(cine&&state==='play')cineTick(dt);
     animHatches(dt);
   updatePets(dt);
-  updDecorLights(dt);
+  updDecorLights(dt);nxTick(dt);
   if(state==='play'&&!P.dead){
     let h=false;
     h=isDry(P.pos);window.hab.dry=h;window.hab.climb=h&&inClimb();
