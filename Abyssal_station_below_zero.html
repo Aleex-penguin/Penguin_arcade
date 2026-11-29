@@ -1268,34 +1268,38 @@ const D=[
 ['Exterior Growbed',0,0,{scrap:3,copper:1},g=>{const{wh,soil,gn}=DM;dB(g,2.04,.28,1.04,soil,0,.17,0);dB(g,2.2,.35,.08,wh,0,.18,.56);dB(g,2.2,.35,.08,wh,0,.18,-.56);for(const s of[-1,1])dB(g,.08,.35,1.04,wh,s*1.06,.18,0);for(let i=0;i<7;i++)add(g,new T.ConeGeometry(.08,.3,5),gn,-.85+i*.28,.4,((i%2)-.5)*.5);},{mode:'ground',bx:[2.2,.4,1.2]}],
 ['Base Pipe Connector',0,0,{scrap:3,copper:1},g=>{const{gr,dk,wh,yl}=DM;dC(g,.55,.55,.14,gr,0,.07,0);dC(g,.42,.42,.5,wh,0,.45,0);for(const y of[.3,.45,.6])dC(g,.45,.45,.04,gr,0,y,0);dC(g,.3,.3,.2,dk,0,.8,0);dC(g,.08,.08,.18,yl,0,.98,0);},{mode:'ground',bx:[1,1.1,1]}],
 ['Exterior Wall Light',0,0,{scrap:1,quartz:1},g=>{const{wh,dk,lt}=DM;dB(g,.3,.5,.06,dk,0,0,.03);dB(g,.28,.55,.16,wh,0,0,.14);for(let i=0;i<3;i++)dB(g,.2,.02,.02,dk,0,.12+i*.05,.23);dB(g,.16,.04,.02,lt,0,-.2,.23);for(const s of[-1,1])dB(g,.05,.3,.12,wh,s*.17,0,.1);},{mode:'wall',side:'out',lit:[0,0xdff4ff,1.4,16,.6]}],
-['Support Beam',0,0,{scrap:3,copper:1},g=>buildSupport(g,SUPH),{sec:'Structure',mode:'support'}]];
+['Support Beam',0,0,{scrap:3,copper:1},g=>buildSupport(g,supParams(6)),{sec:'Structure',mode:'support',len:6}],
+['Large Support Beam',0,0,{scrap:5,copper:2},g=>buildSupport(g,supParams(10)),{mode:'support',len:10}]];
 const DM={wh:new PH({color:0xe4eaee,shininess:60,specular:0x8899aa}),gr:new PH({color:0x8a949c,shininess:50}),dk:new PH({color:0x1e252b,shininess:35}),nv:new PH({color:0x1f2a3a,shininess:40}),bl:new PH({color:0x2e6aa6,shininess:70,specular:0x9bbcff}),yl:new PH({color:0xe8b820,shininess:50}),or:new PH({color:0xe0702a,shininess:40}),rd:new PH({color:0xb83a2a}),soil:new PH({color:0x5a4430}),sol:new PH({color:0x1f4fa8,shininess:90,specular:0x88aaff,emissive:0x0a1f4a}),cy:new T.MeshBasicMaterial({color:0x4ad8ff}),gn:new T.MeshBasicMaterial({color:0x6ff0c0}),lt:new T.MeshBasicMaterial({color:0xfff0c0})},
 dB=(g,w,h,d,m,x,y,z)=>bx(g,null,w,h,d,m,x,y,z),
 dC=(g,a,b,h,m,x,y,z)=>add(g,new T.CylinderGeometry(a,b,h,14),m,x,y,z);
-/* ===== SUPPORT BEAM: steel frame that hangs under rooms and reaches down to the terrain ===== */
-let SUPH={hl:5,hr:5,el:0,er:0};
+/* ===== SUPPORT BEAMS: truss that sits flush under a room's bottom edge and follows the terrain down ===== */
+let SUPH=null;
 const SM={st:new PH({color:0xc9d2d9,shininess:60,specular:0xa8bccb}),dk:new PH({color:0x3a444c,shininess:35}),rod:new PH({color:0x8d9aa5,shininess:70,specular:0xc0d0dc}),yl:new PH({color:0xe0b020,shininess:50}),ft:new PH({color:0x59646c,shininess:20})};
-const SUPW=1.3,SUPMIN=1.6,SUPMAX=80;
+const SUPT=.5,SUPMAX=80,SUPSEG=4;
+/* rooms a beam can attach to: [size x, size z, bottom edge y relative to the piece] */
+const SUPROOM={8:[6,6,-2.045],9:[10,6,-2.045],12:[6,6,-2.045],13:[7,7,-2.045],14:[6,6,-2.045]};
 function sbox(g,w,h,d,m,x,y,z){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o);return o;}
-function scyl(g,r,h,m,x,y,z,rx){const o=new T.Mesh(new T.CylinderGeometry(r,r,h,10),m);o.position.set(x,y,z);o.rotation.x=rx||0;g.add(o);return o;}
-function srod(g,a,b,r,m){const v=new T.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=v.length(),o=new T.Mesh(new T.CylinderGeometry(r,r,L,8),m);o.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());g.add(o);return o;}
-/* origin = attach point on the underside of the room; frame hangs down (-y). hl/hr = left/right column heights, el/er = footing depth in terrain */
+function scyl(g,r,h,m,x,y,z){const o=new T.Mesh(new T.CylinderGeometry(r,r,h,10),m);o.position.set(x,y,z);g.add(o);return o;}
+function srod(g,a,b,r,m){const v=new T.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]),L=v.length();if(L<.05)return null;const o=new T.Mesh(new T.CylinderGeometry(r,r,L,8),m);o.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());g.add(o);return o;}
+const supN=len=>Math.max(2,Math.round(len/2.5))+1;
+const supX=(L,n,i)=>-L/2+.2+(L-.4)*i/(n-1);
+function supParams(len){const n=supN(len);let s=SUPH;if(!s||s.L!==len||!s.hs||s.hs.length!==n)s={L:len,hs:new Array(n).fill(4),es:new Array(n).fill(0)};return s;}
+/* origin = centre of the beam's top edge. Local X runs along the wall, local Z points out of the wall, the truss hangs down (-y) */
 function buildSupport(g,s){
- const W=SUPW,hl=s.hl,hr=s.hr;
- sbox(g,3.1,.1,.8,SM.dk,0,0,0);
- sbox(g,2.2,.06,.4,SM.st,0,-.08,0);sbox(g,2.2,.06,.4,SM.st,0,-.28,0);sbox(g,2.2,.14,.08,SM.st,0,-.18,0);
- [[-W,hl,s.el||0],[W,hr,s.er||0]].forEach(c=>{const x=c[0],h=c[1],e=c[2];
-  sbox(g,.4,h,.08,SM.st,x,-h/2,.21);sbox(g,.4,h,.08,SM.st,x,-h/2,-.21);sbox(g,.08,h,.5,SM.st,x,-h/2,0);
-  sbox(g,.9,.1,.9,SM.dk,x,-h+.05,0);
-  if(e>0)sbox(g,1.2,e,1.2,SM.ft,x,-h-e/2,0);
-  for(const a of[-1,1])for(const b of[-1,1])scyl(g,.05,.14,SM.rod,x+a*.34,-h+.15,b*.34);
- });
- const tl=[-.95,-.5],tr=[.95,-.5],bl=[-.95,-hl+.5],br=[.95,-hr+.5];
- [tl,tr,bl,br].forEach(p=>{sbox(g,.6,.6,.05,SM.dk,p[0],p[1],0);scyl(g,.06,.1,SM.rod,p[0],p[1],.04,pi/2);});
- srod(g,[tl[0],tl[1],.07],[br[0],br[1],.07],.05,SM.rod);
- srod(g,[tr[0],tr[1],-.07],[bl[0],bl[1],-.07],.05,SM.rod);
- [[tl,br,.07],[tr,bl,-.07]].forEach(q=>{const a=q[0],b=q[1],mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,v=new T.Vector3(b[0]-a[0],b[1]-a[1],0).normalize();
-  srod(g,[mx-v.x*.3,my-v.y*.3,q[2]],[mx+v.x*.3,my+v.y*.3,q[2]],.08,SM.yl);});
+ const L=s.L,n=s.hs.length;
+ sbox(g,L,.08,.42,SM.st,0,-.04,0);sbox(g,L,.08,.42,SM.st,0,-.28,0);sbox(g,L,.24,.08,SM.st,0,-.16,0);
+ for(let i=0;i<n;i++){const x=supX(L,n,i),h=s.hs[i],e=s.es[i]||0;
+  if(h>.4){sbox(g,.4,h,.08,SM.st,x,-h/2,.21);sbox(g,.4,h,.08,SM.st,x,-h/2,-.21);sbox(g,.08,h,.5,SM.st,x,-h/2,0);
+   sbox(g,.4,.1,.5,SM.dk,x,-h+.05,0);
+   for(const a of[-1,1])for(const b of[-1,1])scyl(g,.04,.14,SM.rod,x+a*.13,-h+.15,b*.18);}
+  if(e>0)sbox(g,.4,e,.5,SM.ft,x,-h-e/2,0);}
+ for(let i=0;i<n-1;i++){
+  const x0=supX(L,n,i),x1=supX(L,n,i+1),ta=-.42,ba=-Math.max(s.hs[i],.9)+.4,bb=-Math.max(s.hs[i+1],.9)+.4;
+  srod(g,[x0,ba,0],[x1,bb,0],.09,SM.st);
+  [[x0,ta,x1,bb,.1],[x1,ta,x0,ba,-.1]].forEach(d=>{const a=[d[0],d[1],d[4]],b=[d[2],d[3],d[4]];srod(g,a,b,.05,SM.rod);
+   const v=new T.Vector3(b[0]-a[0],b[1]-a[1],0);
+   if(v.length()>.6){v.normalize();const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;srod(g,[mx-v.x*.28,my-v.y*.28,d[4]],[mx+v.x*.28,my+v.y*.28,d[4]],.085,SM.yl);}});}
 }
 /* what is under a column: the terrain, or the top of a placed piece that is directly below it */
 function supSurf(x,z,top){let best=groundY(x,z),emb=.55;
@@ -1304,24 +1308,43 @@ function supSurf(x,z,top){let best=groundY(x,z),emb=.55;
    if(x<c.x0||x>c.x1||z<c.z0||z>c.z1)continue;
    if(c.y1<=top-.3&&c.y1>best){best=c.y1;emb=0;}}}
  return {y:best,emb};}
-function supHeights(x,y,z,ry){const cc=Math.round(Math.cos(ry)),ss=Math.round(Math.sin(ry)),a=supSurf(x-SUPW*cc,z+SUPW*ss,y),b=supSurf(x+SUPW*cc,z-SUPW*ss,y),hl=y-a.y,hr=y-b.y;
- return {hl:clamp(hl,SUPMIN,SUPMAX),hr:clamp(hr,SUPMIN,SUPMAX),el:a.emb,er:b.emb,bad:(hl<SUPMIN||hr<SUPMIN)?'Not enough space below':(hl>SUPMAX||hr>SUPMAX)?'Too far to the ground (max '+SUPMAX+' m)':''};}
-/* solid collision boxes: two columns + the tie beam */
-function supBoxes(x,y,z,ry,s){const cc=Math.round(Math.cos(ry)),ss=Math.round(Math.sin(ry)),odd=Math.abs(ss)===1;
- return [[-SUPW,-s.hl/2,0,.4,s.hl,.5],[SUPW,-s.hr/2,0,.4,s.hr,.5],[0,-.15,0,2.2,.3,.4]].map(q=>{const wx=x+q[0]*cc+q[2]*ss,wz=z-q[0]*ss+q[2]*cc,wy=y+q[1],w=odd?q[5]:q[3],d=odd?q[3]:q[5];return {x0:wx-w/2,x1:wx+w/2,y0:wy-q[4]/2,y1:wy+q[4]/2,z0:wz-d/2,z1:wz+d/2};});}
+/* column heights down to the ground, one per column, so a sloped seabed gives a sloped truss */
+function supHeights(x,y,z,ry,L){const cc=Math.round(Math.cos(ry)),ss=Math.round(Math.sin(ry)),n=supN(L),hs=[],es=[];let far=false;
+ for(let i=0;i<n;i++){const lx=supX(L,n,i),a=supSurf(x+lx*cc,z-lx*ss,y),h=y-a.y;if(h>SUPMAX)far=true;hs.push(clamp(h,0,SUPMAX));es.push(a.emb);}
+ return {L,hs,es,bad:far?'Too far to the ground (max '+SUPMAX+' m)':Math.max(...hs)<.8?'Not enough space below':''};}
+/* solid collision: tie beam + columns + stepped slices that follow the sloped bottom */
+function supBoxes(x,y,z,ry,s){const cc=Math.round(Math.cos(ry)),ss=Math.round(Math.sin(ry)),odd=Math.abs(ss)===1,L=s.L,n=s.hs.length,out=[];
+ const add=(lx,w,y0,y1)=>{const wx=x+lx*cc,wz=z-lx*ss,ww=odd?SUPT:w,dd=odd?w:SUPT;out.push({x0:wx-ww/2,x1:wx+ww/2,y0:y+y0,y1:y+y1,z0:wz-dd/2,z1:wz+dd/2});};
+ add(0,L,-.32,0);
+ for(let i=0;i<n;i++)if(s.hs[i]>.35)add(supX(L,n,i),.4,-s.hs[i],0);
+ for(let i=0;i<n-1;i++){const x0=supX(L,n,i),x1=supX(L,n,i+1),a=x0+.2,b=x1-.2;
+  for(let k=0;k<SUPSEG;k++){const xm=lerp(a,b,(k+.5)/SUPSEG),h=lerp(s.hs[i],s.hs[i+1],(xm-x0)/(x1-x0));if(h>.35)add(xm,(b-a)/SUPSEG,-h,0);}}
+ return out;}
 function supClash(bs){for(const e of decor){if(!e.boxes)continue;for(const a of e.boxes)for(const b of bs)if(a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0&&a.z0<b.z1&&a.z1>b.z0)return true;}return false;}
+/* aim at the ground beside a room (or at the room): picks the nearest wall and snaps flush to its bottom edge */
 function supportTarget(res,q4){
- const org=cam.position,h=rayBoxes(org,cd,18);
- if(!h||h.n.y>-.5){res.why='Aim at the underside of a room or platform';return res;}
- const x=Math.round((org.x+cd.x*h.t)*2)/2,z=Math.round((org.z+cd.z*h.t)*2)/2,y=org.y+cd.y*h.t;
- res.p=new T.Vector3(x,y,z);res.ry=q4;
- const s=supHeights(x,y,z,q4);res.sup=s;
- if(isDry(new T.Vector3(x,y-.8,z))){res.why='Place supports outside, under the structure';return res;}
+ const o=D[sel][5],L=o.len,org=cam.position,hb=rayBoxes(org,cd,40),hg=rayGround(org,cd,60);let A=null;
+ if(hb&&(!hg||hb.t<hg.t))A=org.clone().addScaledVector(cd,hb.t);else if(hg)A=hg.p.clone();
+ if(!A){res.why='Aim at the ground beside a room, or at the room';return res;}
+ let best=null,bs=1e9;
+ for(const q of placed){const d=SUPROOM[q.i];if(!d)continue;const by=q.p.y+d[2];
+  for(const nl of[[0,1],[0,-1],[1,0],[-1,0]]){
+   const zs=nl[1]!==0,half=zs?d[1]/2:d[0]/2,len=zs?d[0]:d[1],off=rotOff(nl[0]*half,0,nl[1]*half,q.rot),nn=rotOff(nl[0],0,nl[1],q.rot),
+    nx=nn[0],nz=nn[2],tx=nz,tz=-nx,cx=q.p.x+off[0],cz=q.p.z+off[2],
+    u=(A.x-cx)*tx+(A.z-cz)*tz,dn=(A.x-cx)*nx+(A.z-cz)*nz,
+    sc=Math.hypot(Math.max(0,Math.abs(u)-len/2),dn)+Math.abs(A.y-by)*.15+(A.y>by+.2?4:0);
+   if(sc<bs){bs=sc;best={by,len,cx,cz,nx,nz,tx,tz,u};}}}
+ if(!best||bs>16){res.why='Aim closer to a room';return res;}
+ if(L>best.len+.01){res.why='Too long for this wall - use the regular beam';return res;}
+ const lim=Math.max(0,(best.len-L)/2),uu=clamp(Math.round(best.u),-lim,lim),
+  px=best.cx+best.tx*uu-best.nx*.15,pz=best.cz+best.tz*uu-best.nz*.15,ry=Math.atan2(best.nx,best.nz);
+ res.p=new T.Vector3(px,best.by,pz);res.ry=ry;
+ const s=supHeights(px,best.by,pz,ry,L);res.sup=s;
  if(s.bad){res.why=s.bad;return res;}
- if(supClash(supBoxes(x,y,z,q4,s))){res.why='Another support is already here';return res;}
+ if(supClash(supBoxes(px,best.by,pz,ry,s))){res.why='A support is already here';return res;}
  res.ok=true;return res;}
-/* rebuild the preview only when the column heights change (slopes) */
-function updSupGhost(s){const k=s.hl.toFixed(2)+'|'+s.hr.toFixed(2)+'|'+s.el+'|'+s.er;if(ghost&&ghost.userData.supKey===k)return;
+/* rebuild the preview only when the column heights change */
+function updSupGhost(s){const k=s.L+'|'+s.hs.map(h=>h.toFixed(2)).join()+'|'+s.es.join();if(ghost&&ghost.userData.supKey===k)return;
  if(ghost)ghost.traverse(o=>{if(o.isMesh&&o.geometry)o.geometry.dispose();});
  SUPH=s;setGhost();ghost.userData.supKey=k;}
 const INTERIOR_IDX={19:'fab',20:'locker'};
@@ -1556,8 +1579,8 @@ function place(){
 }
 /* ===== DECOR (furniture + exterior modules) ===== */
 const decor=[],DLP=[0,1].map(()=>{const l=new T.PointLight(0xfff2d0,0,16,2);scene.add(l);return l;});let decTgt=null,dlT=0;
-function addDecor(i,x,y,z,ry,ex){const o=D[i][5],sup=o.mode==='support'?(h=>({hl:h.hl,hr:h.hr,el:h.el||0,er:h.er||0}))(ex||supHeights(x,y,z,ry)):null;
- if(sup)SUPH=sup;
+function addDecor(i,x,y,z,ry,ex){const o=D[i][5];let sup=null;
+ if(o.mode==='support'){if(ex&&ex.hs&&ex.L===o.len)sup={L:ex.L,hs:ex.hs.slice(),es:(ex.es||[]).slice()};else{const c=supHeights(x,y,z,ry,o.len);sup={L:c.L,hs:c.hs,es:c.es};}SUPH=sup;}
  const m=make(i),e={i,x,y,z,ry,m,box:null,boxes:null,sup,cd:0};m.position.set(x,y,z);m.rotation.y=ry;scene.add(m);
  if(sup)e.boxes=supBoxes(x,y,z,ry,sup);
  else if(o.bx){const q=Math.round(ry/(pi/2))&1,w=q?o.bx[2]:o.bx[0],d=q?o.bx[0]:o.bx[2];e.box={x0:x-w/2,x1:x+w/2,y0:y,y1:y+o.bx[1],z0:z-d/2,z1:z+d/2};}
@@ -1656,8 +1679,8 @@ function del(){
   if(!building||state!=='play'||P.cine)return;
   const aim=new T.Vector3().copy(cam.position).addScaledVector(cd,10);
   if(D[sel][5]){let bi=-1,bt=1e9;
-        decor.forEach((o,k)=>{const ys=[];if(o.sup){const Hm=Math.max(o.sup.hl,o.sup.hr);for(let yy=o.y-.3;yy>o.y-Hm;yy-=1.2)ys.push(yy);}else ys.push(o.y+.5);
-     for(const yy of ys){const dx=o.x-cam.position.x,dy=yy-cam.position.y,dz=o.z-cam.position.z,t=dx*cd.x+dy*cd.y+dz*cd.z;if(t<0||t>14)continue;if(Math.hypot(dx-cd.x*t,dy-cd.y*t,dz-cd.z*t)<1.6&&t<bt){bt=t;bi=k;}}});
+                decor.forEach((o,k)=>{const pts=[];if(o.sup){const cc=Math.round(Math.cos(o.ry)),ss=Math.round(Math.sin(o.ry)),Hm=Math.max(...o.sup.hs);for(let u=-o.sup.L/2;u<=o.sup.L/2+.01;u+=1.5)for(let yy=o.y-.3;yy>o.y-Hm-.3;yy-=1.5)pts.push([o.x+u*cc,yy,o.z-u*ss]);}else pts.push([o.x,o.y+.5,o.z]);
+     for(const q of pts){const dx=q[0]-cam.position.x,dy=q[1]-cam.position.y,dz=q[2]-cam.position.z,t=dx*cd.x+dy*cd.y+dz*cd.z;if(t<0||t>14)continue;if(Math.hypot(dx-cd.x*t,dy-cd.y*t,dz-cd.z*t)<1.6&&t<bt){bt=t;bi=k;}}});
     if(bi<0){toast('Aim at a '+D[sel][0]+' to remove it','w');return;}
     const o=decor.splice(bi,1)[0];scene.remove(o.m);
     if(!creative)for(const k in D[o.i][3])inv[k]=(inv[k]|0)+(D[o.i][3][k]|0);
