@@ -192,8 +192,7 @@ const islName=(x,z)=>
   if(Math.hypot(x-NXC.x,z-NXC.z)<190)return 'NEXUS ISLAND';
   let b=LANDS[0],bd=1e9;
   for(const i of LANDS){const d=Math.hypot(x-i.x,z-i.z);if(d<bd){bd=d;b=i;}}
-  return b.name.toUpperCase();
-};
+  return b.name.toUpperCase();};
   let e=-baseDepth(x,z);
   for(const isl of ISLANDS){
     const d=Math.hypot(x-isl.x,z-isl.z),R=isl.r*2.1;
