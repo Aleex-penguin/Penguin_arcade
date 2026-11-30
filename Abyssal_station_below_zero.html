@@ -172,8 +172,26 @@ function nxElev(x,z,e){
   if(dd<12)e=lerp(e,NXY,1-sst(0,12,dd));
   return e;
 }
-function elevation(x,z){return nxElev(x,z,elevation0(x,z));}
-const islName=(x,z)=>{if(landHeight(x,z)<.4)return 'SURFACE';if(Math.hypot(x-NXC.x,z-NXC.z)<190)return 'NEXUS ISLAND';
+function elevation(x,z){
+  let e=-baseDepth(x,z);
+  for(const isl of ISLANDS){
+    const d=Math.hypot(x-isl.x,z-isl.z),R=isl.r*2.1;
+    if(d<R){
+      const k=1-sst(R*.12,R,d);
+      const rough=(fbm(x*.06,z*.06)-.5)*isl.h*.55+(fbm(x*.15+7,z*.15)-.5)*isl.h*.12;
+      const top=isl.h*(1-.3*sst(0,isl.r,d))+rough;
+      e=lerp(e,top,k);
+    }
+  }
+  return nxElev(x,z,e);
+}
+const islName=(x,z)=>{
+  if(landHeight(x,z)<.4)return 'SURFACE';
+  if(Math.hypot(x-NXC.x,z-NXC.z)<190)return 'NEXUS ISLAND';
+  let b=LANDS[0],bd=1e9;
+  for(const i of LANDS){const d=Math.hypot(x-i.x,z-i.z);if(d<bd){bd=d;b=i;}}
+  return b.name.toUpperCase();
+};
   let e=-baseDepth(x,z);
   for(const isl of ISLANDS){
     const d=Math.hypot(x-isl.x,z-isl.z),R=isl.r*2.1;
