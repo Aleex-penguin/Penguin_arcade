@@ -172,10 +172,7 @@ function nxElev(x,z,e){
   if(dd<12)e=lerp(e,NXY,1-sst(0,12,dd));
   return e;
 }
-function elevation(x,z)
-{return nxElev(x,z,elevation0(x,z));}
-const islName=(x,z)=>
- {if(landHeight(x,z)<.4)return 'SURFACE';if(Math.hypot(x-NXC.x,z-NXC.z)<190)return 'NEXUS ISLAND';
+function elevation(x,z){
   let e=-baseDepth(x,z);
   for(const isl of ISLANDS){
     const d=Math.hypot(x-isl.x,z-isl.z),R=isl.r*2.1;
@@ -188,27 +185,17 @@ const islName=(x,z)=>
   }
   return nxElev(x,z,e);
 }
-  if(landHeight(x,z)<.4)return 'SURFACE';
-  if(Math.hypot(x-NXC.x,z-NXC.z)<190)return 'NEXUS ISLAND';
-  let b=LANDS[0],bd=1e9;
-  for(const i of LANDS){const d=Math.hypot(x-i.x,z-i.z);if(d<bd){bd=d;b=i;}}
-  return b.name.toUpperCase();};
-  let e=-baseDepth(x,z);
-  for(const isl of ISLANDS){
-    const d=Math.hypot(x-isl.x,z-isl.z),R=isl.r*2.1;
-    if(d<R){
-      const k=1-sst(R*.12,R,d);
-      const rough=(fbm(x*.06,z*.06)-.5)*isl.h*.55+(fbm(x*.15+7,z*.15)-.5)*isl.h*.12;
-      const top=isl.h*(1-.3*sst(0,isl.r,d))+rough;
-      e=lerp(e,top,k);
-    }
-  }
-
 const landHeight=(x,z)=>Math.max(0,elevation(x,z));
 const depthAt=(x,z)=>Math.max(5,-elevation(x,z));
 const groundY=(x,z)=>elevation(x,z);
 const shelf=(x,z)=>{const cx=Math.floor(x/8),cz=Math.floor(z/8),mx=cx*8+4,mz=cz*8+4;return Math.hypot(mx-SPAWN.x,mz-SPAWN.z)>50&&fbm(mx*.03+50,mz*.03)>.6&&elevation(mx,mz)<-14;};
-const islName=(x,z)=>{if(landHeight(x,z)<.4)return 'SURFACE';let b=ISLANDS[0],bd=1e9;for(const i of ISLANDS){const d=Math.hypot(x-i.x,z-i.z);if(d<bd){bd=d;b=i;}}return b.name.toUpperCase();};
+const islName=(x,z)=>{
+  if(landHeight(x,z)<.4)return 'SURFACE';
+  if(Math.hypot(x-NXC.x,z-NXC.z)<190)return 'NEXUS ISLAND';
+  let b=LANDS[0],bd=1e9;
+  for(const i of LANDS){const d=Math.hypot(x-i.x,z-i.z);if(d<bd){bd=d;b=i;}}
+  return b.name.toUpperCase();
+};
 const blizz=()=>clamp(Math.sin(time*.006-1.2)*1.8+.15,0,1);
 let creative=false; // free building / infinite resources only in creative
 
