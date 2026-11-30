@@ -204,8 +204,7 @@ const islName=(x,z)=>{
       e=lerp(e,top,k);
     }
   }
-  return e;
-}
+
 const landHeight=(x,z)=>Math.max(0,elevation(x,z));
 const depthAt=(x,z)=>Math.max(5,-elevation(x,z));
 const groundY=(x,z)=>elevation(x,z);
