@@ -174,7 +174,8 @@ function nxElev(x,z,e){
 }
 function elevation(x,z)
 {return nxElev(x,z,elevation0(x,z));}
-const islName=(x,z)=>{if(landHeight(x,z)<.4)return 'SURFACE';if(Math.hypot(x-NXC.x,z-NXC.z)<190)return 'NEXUS ISLAND';
+const islName=(x,z)=>
+ {if(landHeight(x,z)<.4)return 'SURFACE';if(Math.hypot(x-NXC.x,z-NXC.z)<190)return 'NEXUS ISLAND';
   let e=-baseDepth(x,z);
   for(const isl of ISLANDS){
     const d=Math.hypot(x-isl.x,z-isl.z),R=isl.r*2.1;
