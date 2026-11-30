@@ -579,7 +579,7 @@ function visitSite(s){
 
 /* resource nodes */
 const nodes=[],NK={scrap:[0x8f8f98,new T.BoxGeometry(1.45,.42,1.05),0,5,70],copper:[0xc9763a,new T.IcosahedronGeometry(.72,0),0,5,90],quartz:[0x9fefff,new T.OctahedronGeometry(.72,0),1,5,100],titanium:[0xb8c8d8,new T.IcosahedronGeometry(.82,0),0,45,115]};
-const cnt={scrap:60,copper:46,quartz:56,titanium:44};for(const k in cnt){const [col,geo,em,dmin,dmax]=NK[k];
+{const cnt={scrap:60,copper:46,quartz:56,titanium:44};for(const k in cnt){const [col,geo,em,dmin,dmax]=NK[k];
  const mat=em?new T.MeshBasicMaterial({color:col}):new T.MeshPhongMaterial({color:col,shininess:35,emissive:em?0x000000:0x0a0a12});
  let n=0,t=0;
  while(n<cnt[k]&&t++<6000){const x=rnd(-440,440),z=rnd(-440,440),d=depthAt(x,z);if(d<dmin||d>dmax)continue;if(Math.hypot(x-BASE.x,z-BASE.z)<15)continue;
