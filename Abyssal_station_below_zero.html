@@ -2249,6 +2249,7 @@ let lt=performance.now(),inH=false;
     if(sig!==JSON.stringify(inv)+creative)refresh();
   }
 })(lt);
+}
 
 /* ========== HOTBAR + TOOLS IN HAND + MINIMAP + PLACEABLE FAB/LOCKER ========== */
 try{(function toolsAndMap(){
@@ -2372,7 +2373,7 @@ try{(function toolsAndMap(){
   // startPlay already shows hotbar; no minimap
 })();}catch(err){console.error('toolsAndMap',err);}
 
-requestAnimationFrame(frame);}
-
+requestAnimationFrame(frame);
+})();
 </script>
 </body></html>
