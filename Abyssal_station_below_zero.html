@@ -2020,7 +2020,7 @@ function nxRead(t){const L=NXLORE[t.id],first=!flags['nx_'+t.id],tot=Object.keys
   if(n===tot)setTimeout(()=>say('MARA: That is the whole file. NEXUS was the key, Nivalis the lock, the Relic the door. Whoever cut the lights here did not stop the signal. Ask what is still listening on this island at night.'),1500);}
  saveDirty=true;saveGame(true);}
 window.__nxUse=()=>{if(cine)return null;for(const t of NXT)if(Math.hypot(P.pos.x-t.x,P.pos.z-t.z)<2.6&&Math.abs(P.pos.y-t.y)<3.2)return {l:(flags['nx_'+t.id]?'Review ':'Read ')+NXLORE[t.id].t,a:()=>nxRead(t)};return null;};
-window.__nxZone=()=>{const b=nxDry(P.pos);return b?((b.gl?'BOREALIS · ':'PROJECT NEXUS · ')+(b.name||'CORRIDOR').toUpperCase()):null;
+window.__nxZone=()=>{const b=nxDry(P.pos);return b?((b.gl?'BOREALIS · ':'PROJECT NEXUS · ')+(b.name||'CORRIDOR').toUpperCase()):null;};
 window.__nxArchive=()=>{const ks=Object.keys(NXLORE),n=ks.filter(k=>flags['nx_'+k]).length,d=Math.round(Math.hypot(P.pos.x-NXC.x,P.pos.z-NXC.z));
  let h='<h2>Project NEXUS Archive '+n+'/'+ks.length+'</h2><div class="row"><div><p>Nexus Island is '+d+' m from you (x '+NXC.x+', z '+NXC.z+').</p></div></div>';
  ks.forEach(k=>{const f=flags['nx_'+k];h+='<div class="row"><div><div>'+(f?NXLORE[k].t:'Unread file')+'</div><p>'+(f?NXLORE[k].x:'Find the terminal on Nexus Island.')+'</p></div></div>';});return h;};
