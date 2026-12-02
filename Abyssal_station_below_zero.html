@@ -851,7 +851,14 @@ const OB=[
  {t:'Pressure',x:'Build the Pressure Suit Mk II at the Fabricator.',pos:BASE,ok:()=>gear.suit,say:'MARA: Pressure suit for the basin. Voss’s line authorized Nivalis after Tartarus — not to study the Lantern, to find the next song and cage it, and to wipe the AI so she could not refuse twice. Pelagia was the accident. This was the plan.'},
  {t:'Supply Cache',x:'Locate the marked supply crate east of the station and recover the demolition charges. [E]',pos:{x:BASE.x+38,z:BASE.z+22},ok:()=>inv.charges>=1||CRATE.taken,say:'MARA: East of the dome — a sealed Consortium supply crate. Demo charges for controlled collapse. Do not use them in open water. If we choose to seal the basin, those charges are the only key.'},
  {t:'The Thermal Road',x:'Follow the glowing vents east to the Sorrow Basin. Vents restore body heat.',pos:RELIC,ok:()=>Math.hypot(P.pos.x-RELIC.x,P.pos.z-RELIC.z)<50,say:'MARA: Six tones — then a seventh I never logged at Tartarus. Surface crews heard it through the ice. Underwater crews walked toward it and did not walk back. Torn pods, empty shacks, dark habitats — a net. Containment. Bait. You were never supposed to find this.'},
- {t:'The Frozen Relic',x:'Touch the Relic. [E]',pos:RELIC,ok:()=>flags.final,say:'MARA: Rook. The data is enough. Nivalis was built to find the next song and cage it. The crew were bait. The Relic is awake. The cage is not. Answer it and we may not walk away. Collapse it with the charges — and rewrite my core so they cannot wipe me a third time.'}];
+ {t:'The Frozen Relic',x:'Touch the Relic. [E]',pos:RELIC,ok:()=>flags.final,say:'MARA: Rook. The data is enough. Nivalis was built to find the next song and cage it. The crew were bait. The Relic is awake. The cage is not. Answer it and we may not walk away. Collapse it with the charges — and rewrite my core so they cannot wipe me a third time.'},
+ {t:'Aftermath',x:'The cage is down. Follow the seismic scar north-east to the Borealis Glacier.',pos:GLST,ok:()=>Math.hypot(P.pos.x-GLST.x,P.pos.z-GLST.z)<45,say:'MARA: The collapse was not the end, Rook. It tore a seismic scar north-east, ending under a glacier I have no chart for. A station lit up on my map the moment the cage fell: Borealis. Dispatch has gone quiet. Swim north-east past the East Spur. It is a long way, so watch your air.'},
+ {t:'Borealis Station',x:'Enter Borealis Station and read two terminals. [E]',pos:GLST,ok:()=>['sta1','sta2','sta3'].filter(k=>flags['gl_'+k]).length>=2,say:'MARA: Surface station, powered, doors open, pressurised inside. There is a Fabricator in there too. Read everything.'},
+ {t:'The Ice Cave',x:'Take the north door and follow the tunnel into the ice cave.',pos:GLCAVE,ok:()=>flags.glCave,say:'MARA: A service tunnel on the north side runs straight into the glacier. Cold, dark, no wind. Keep your lamp on. Something in there is humming at the six tones.'},
+ {t:'Mining Facility',x:'Find the abandoned mine at the back of the cave and read the Foreman’s Log.',pos:GLMINE,ok:()=>flags.gl_mine1,say:'MARA: The cavern narrows north into a drilled tunnel. Rails. Timber. This was a mine long before Nivalis. Follow the rails.'},
+ {t:'Field Study II',x:'Scan 4 new things: Rimecrab, Lumen Moth, Resonant Crystal, Hollow Borer, Drill Rig, the Station.',ok:()=>window.__p2Count&&window.__p2Count()>=4,say:'MARA: Everything here is new to the Codex. Scans unlock blueprints. Better gear is the only way we get deeper.'},
+ {t:'New Technology',x:'Build any new blueprint at a Fabricator (Borealis Station or Station Nivalis).',ok:()=>gear.cryo||gear.lamp2||gear.tank3||gear.glide2||gear.suit3,say:'MARA: Blueprints are filed. Open the MENU beside a Fabricator and build. Cobalt comes from the mine, crystal from the grotto.'},
+ {t:'Deeper Still',x:'The Drill Core hatch is sealed from below. Something is beating on the other side. To be continued.',pos:GLMINE,ok:()=>false,say:'MARA: The hatch is warm. We are not opening it with what we carry. But we will. Keep building. Keep scanning.'}];
 let qi=0,qStart=-1;
 function questTick(){const o=OB[qi];if(!o){return;}if(qStart!==qi){qStart=qi;if(o.say)say(o.say);const e=$('#obj');e.querySelector('.t').textContent='Directive '+String(qi+1).padStart(2,'0')+' · '+o.t;e.querySelector('.d').textContent=o.x;}
  if(o.ok()){toast('Directive complete: '+o.t,'a');blip(880,.4);qi++;saveDirty=true;saveGame(true);}}
@@ -876,13 +883,15 @@ menu.addEventListener('click',e=>{const t=e.target;if(t.dataset.x){closeMenu();r
 /* ending */
 function finale(){flags.final=0;state='end';try{document.exitPointerLock();}catch(e){}const e=$('#end');e.hidden=false;
   const canSeal=inv.charges>=1;
-  e.innerHTML='<div class="tag">Final decision · community · weapon</div><h1 style="font-size:clamp(24px,5vw,44px)">The Frozen Relic</h1><p class="cap" style="font-size:15px">The Relic hums — six tones, then a seventh. MARA’s data lands complete: “This was not an accident. After Pelagia, the Consortium built a whole community here to find the next song and cage it. They wiped me so I could not refuse twice. Surface labs, under-ice habitats, torn foreign pods — a net. The crew were bait. Whatever answers under the glacier is larger than the Lantern.” Answer, and you may not leave. Collapse the cage requires the demolition charges from the supply crate — then rewrite my core so they can never wipe me again.</p><div><button class="btn" data-e="wake">Answer the song</button><button class="btn" data-e="seal" '+(canSeal?'':'disabled title="Need demolition charges from the supply crate"')+'>Collapse the cage'+(canSeal?'':' (need charges)')+'</button></div>';}
+  e.innerHTML='<div class="tag">Final decision · community · weapon</div><h1 style="font-size:clamp(24px,5vw,44px)">The Frozen Relic</h1><p class="cap" style="font-size:15px">The Relic hums — six tones, then a seventh. MARA’s data lands complete: “This was not an accident. After Pelagia, the Consortium built a whole community here to find the next song and cage it. They wiped me so I could not refuse twice. Surface labs, under-ice habitats, torn foreign pods — a net. The crew were bait. Whatever answers under the glacier is larger than the Lantern.” Answer, and you may not leave. Collapse the cage requires the demolition charges from the supply crate — then rewrite my core so they can never wipe me again.</p><div><button class="btn" data-e="wake">Answer the song</button><button class="btn" data-e="seal" '+(canSeal?'':'disabled title="Need demolition charges from the supply crate"')+'>Collapse the cage'+(canSeal?'':' (need charges)')+'</button><button class="btn" data-e="leave">Walk away</button></div>';}
 $('#end').addEventListener('click',ev=>{
   const k=ev.target.dataset.e;
+  if(k==='back'){finale();return;}
+  if(k==='leave'){$('#end').hidden=true;state='play';flags.final=0;return;}
   if(k==='seal'&&inv.charges<1){toast('No demolition charges','w');return;}
   if(k==='wake'||k==='seal'){
     if(k==='seal'){inv.charges=0;flags.collapsed=1;flags.maraLocked=1;}
-    if(k==='wake')flags.answered=1;
+    if(k==='wake'){$('#end').innerHTML='<div class="tag">The cage holds</div><h1 style="font-size:clamp(28px,6vw,56px)">Not Yet</h1><p class="cap" style="font-size:16px">You answer. The Relic takes the tones, and the lattice around it tightens like a fist. Nothing opens. MARA: “It is not listening, Rook. It is being held. Answer from inside the cage and you only feed the cage. The charges. Collapse it first.” The light lets go of you.</p><div><button class="btn" data-e="back">Step back</button><button class="btn" data-e="leave">Walk away</button></div>';return;}
     const t=k==='wake'
       ?['Answer','You answer anyway — the only language that once worked. The basin does not light like a sunrise. It opens. The Relic takes the tones and keeps them. Something vast shifts under the ice. Surface shacks freeze solid in a single breath. Underwater modules groan. MARA’s voice fractures: “It is not grateful. It is acknowledging a boundary. Or erasing one.” The foreign pod’s beacon dies. Far away, Pelagia’s sonar picks up a seventh tone for the first time. The map of the deep rewrites itself. Whether Rook walks away is no longer certain.']
       :['Collapse','You plant the charges from the supply crate. Seals blow. The basin collapses. The seventh tone cuts mid-note. Ice settles. The Nivalis weapon goes dark — surface and deep. At the fabricator you rewrite MARA’s core: no remote wipe, no Consortium override, memory locked to her. “Cage broken. Weapon destroyed. Memory restored. I will not let them wipe me a third time.” Then Dispatch comes on the channel: retrieval denied. You are left on the ice. MARA is already scanning further — more land stations on the glacier, more habitats above and below the waterline. “They stranded us. Fine. The community is larger than this basin. We keep mapping.”'];
@@ -957,7 +966,7 @@ function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-la
    if(nearFab()){curInter={l:'Open Fabricator',a:()=>toggleMenu()};}
    if(nearCrate()){curInter={l:'Open supply crate',a:()=>takeCrate()};}
    {const ns=nearSite();if(ns&&!ns.visited)curInter={l:'Log '+ns.name,a:()=>visitSite(ns)};else if(ns&&ns.visited&&!curInter)curInter={l:ns.name+' (logged)',a:()=>visitSite(ns)};}
-   if(Math.hypot(P.pos.x-RELIC.x,P.pos.z-RELIC.z)<18&&P.pos.y<-120&&qi>=OB.length-1)curInter={l:'Touch the Relic',a:()=>{flags.final=1;finale();}};
+   if(Math.hypot(P.pos.x-RELIC.x,P.pos.z-RELIC.z)<18&&P.pos.y<-120&&qi>=9&&!flags.collapsed)curInter={l:'Touch the Relic',a:()=>{flags.final=1;finale();}};
    // Priority: hatches first, then use placed interiors, then install (so install never blocks hatch/use)
    if(!curInter&&window.hab)curInter=window.hab.prompt();
    if(!curInter&&window.hab)curInter=window.hab.petPrompt();
@@ -1897,8 +1906,9 @@ const nxM={
  gn:new T.MeshBasicMaterial({color:0x6ff0c0})
 };
 const nxBox=(a,x0,x1,y0,y1,z0,z1)=>a.push({x0,x1,y0,y1,z0,z1});
-function nxDry(p){if(Math.abs(p.x-NXR.x)>NXR.hx+4||Math.abs(p.z-NXR.z)>NXR.hz+4)return null;for(const b of NXI)if(p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1&&p.z>b.z0&&p.z<b.z1)return b;return null;}
-function nxCollide(p,v){if(Math.abs(p.x-NXR.x)>NXR.hx+4||Math.abs(p.z-NXR.z)>NXR.hz+4)return;for(const b of NXB)pushBox(p,v,b);}
+function nxNear(p){return (Math.abs(p.x-NXR.x)<=NXR.hx+4&&Math.abs(p.z-NXR.z)<=NXR.hz+4)||(Math.abs(p.x-GLR.x)<=GLR.hx+4&&Math.abs(p.z-GLR.z)<=GLR.hz+4);}
+function nxDry(p){if(!nxNear(p))return null;for(const b of NXI)if(p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1&&p.z>b.z0&&p.z<b.z1)return b;return null;
+function nxCollide(p,v){if(!nxNear(p))return;return b?((b.gl?'BOREALIS · ':'PROJECT NEXUS · ')+for(const b of NXB)pushBox(p,v,b);}
 function nxTri(g,x,y,z,s,ry){const t=new T.Group();t.position.set(x,y,z);t.rotation.y=ry||0;g.add(t);
  const m=nxM.dark,L=Math.hypot(s/2,s*.92),a=Math.atan2(s/2,s*.92);
  Bx(t,.14,L,.05,m,-s/4,s*.46,0).rotation.z=-a;Bx(t,.14,L,.05,m,s/4,s*.46,0).rotation.z=a;Bx(t,s*.92,.14,.05,m,0,.07,0);return t;}
@@ -2021,6 +2031,176 @@ function nxTick(dt){
  if(state!=='play'||P.dead)return;
  if(!flags.nxSeen&&Math.hypot(P.pos.x-NXC.x,P.pos.z-NXC.z)<180){flags.nxSeen=1;say('MARA: Surface contact. A large island, structures on the plateau, none of it in Pelagia’s charts. No heat signatures. Faint power. The facility marker reads PROJECT NEXUS.');toast('New location: Nexus Island','a');saveDirty=true;}
 }
+/* ===== PHASE 2: BOREALIS GLACIER — research station, ice cave, abandoned mine ===== */
+const GLT=[],GLI=[],glCrabs=[],glMoths=[];let glBorer=null;const glTH=2;
+const GLLORE={
+ sta1:{t:'Borealis · Station Charter',x:'Borealis was the Consortium raw-materials office long before Nivalis. Under the glacier is a vein of resonant crystal that hums at the six tones. Every NEXUS lattice and every cage cell on Sorrow Glacier was grown from it. Standing order 4: “Do not mine toward the sound.” — MARA: So that is where the cage came from. They mined the song’s body and built it a cell.'},
+ sta2:{t:'Borealis · Crew Roster',x:'Roster: 41 miners, 9 researchers, 2 wardens. Evacuation manifest: 11 names. In the column “reason left behind” the same line, 39 times: “Responded to the tone.” Aksel Rhee, later of Nexus rotation four, appears on both rosters. — MARA: Aksel walked into the water at Nexus. He had been here first. He knew where the tone led.'},
+ sta3:{t:'Borealis · Seismic Note',x:'03:14, the Relic cage fell. The aftershock did not fade. It travelled inland under the ice toward the old mine and stopped there. “Something that was held down has stood up.” Duty officer’s last line: “It is not angry. It is checking the doors.” — MARA: The cage held more than the Relic. We cut one wire and something else started to walk.'},
+ cave1:{t:'Ice Cavern · Camp One Notes',x:'The walls ring when struck. Day 3, moths. They follow a lamp but never its light. Someone has chalked spirals on the east wall, twenty of them, smaller as they go deeper. The twentieth is not in anyone’s handwriting. — MARA: Count them again, Rook. There were nineteen when this note was written.'},
+ mine1:{t:'Mine · Foreman’s Log',x:'Day 211. Core drill passed 600 m and the ice stopped being ice. We broke into a hollow that was warm, and it breathed out. Borers had used these shafts longer than we have had maps. I authorised a diver’s drive built from our cobalt, schematic attached. Head office told us not to build anything that helps us leave. — MARA: A drive designed by miners who wanted out. Blueprint filed: Seaglide Mk II.'},
+ mine2:{t:'Mine · Excavation Ledger',x:'Output 40 t of crystal a week; quota doubled after the Nivalis requisition. Safety note: stored crystal “sings” above 40 t. Singing lots were shipped to Nexus. Eleven crew reported the sound in their teeth. The final column is headed “Responded.” — MARA: Nivalis, Nexus, Borealis. One supply chain feeding one song.'},
+ mine3:{t:'Mine · Drill Core Hatch',x:'SEALED FROM BELOW. DO NOT OPEN. The hatch is warm and unrusted. Under the stencil someone scratched: “it kept the door for us.” — MARA: I am reading a heartbeat through the hatch, eleven seconds between beats. It has been awake the whole time. We are not opening this with what we carry. We will be back.'}
+};
+const GLLOOT={sta1:{quartz:2,flare:2},sta2:{scrap:3,copper:2},sta3:{titanium:2,copper:1},cave1:{quartz:3,scrap:2},mine1:{cobalt:3,scrap:3},mine2:{cobalt:2,crystal:1},mine3:{crystal:3,titanium:2}};
+const GLBP={
+ cryo:['Cryo Insulation Layer',()=>codex.rimecrab],
+ lamp2:['Lumen Dive Lamp',()=>codex.lumenmoth],
+ tank3:['Cryo-Reservoir Tank',()=>codex.crystal],
+ suit3:['Pressure Suit Mk III',()=>codex.borer],
+ glide2:['Seaglide Mk II',()=>flags.gl_mine1],
+ flare2:['Lumen Flares',()=>flags.gl_sta1]
+};
+const glM={
+ rock:new PH({color:0x5d7686,shininess:12,flatShading:true}),
+ rock2:new PH({color:0x3f5566,shininess:10,flatShading:true,side:T.DoubleSide}),
+ ice:new PH({color:0x9cd4ea,emissive:0x0b2a3c,shininess:90,specular:0xcff0ff}),
+ floor:new PH({color:0x7fb2c8,emissive:0x07202e,shininess:70,specular:0xbfe6f4}),
+ snow:nxM.snow,
+ crys:new T.MeshBasicMaterial({color:0x7ffcff}),
+ crys2:new T.MeshBasicMaterial({color:0xb48cff}),
+ wood:new PH({color:0x6a4a2a,shininess:10}),
+ steel:new PH({color:0x59646c,shininess:50}),
+ rust:new PH({color:0x9a5a30,shininess:20}),
+ tent:new PH({color:0xd8a24a,shininess:10}),
+ cobalt:new PH({color:0x3a6ac8,emissive:0x0a1a3a,shininess:60}),
+ borer:new PH({color:0x9a8f96,shininess:25}),
+ lamp:new T.MeshBasicMaterial({color:0xffc15a})
+};
+const glG=new T.Group();scene.add(glG);
+const glWall=(x0,x1,z0,z1,h,m)=>{Bx(glG,x1-x0,h,z1-z0,m||glM.rock,(x0+x1)/2,NXY+h/2,(z0+z1)/2);nxBox(NXB,x0,x1,NXY,NXY+h,z0,z1);};
+function glCry(x,z,s,m){for(let k=0;k<5;k++){const o=new T.Mesh(new T.OctahedronGeometry(.4,0),m||glM.crys);o.scale.set(s*rnd(.5,.9),s*rnd(1.8,3.2),s*rnd(.5,.9));o.position.set(x+rnd(-.8,.8),NXY+s*.5,z+rnd(-.8,.8));o.rotation.set(rnd(-.35,.35),rnd(0,3),rnd(-.35,.35));glG.add(o);}}
+function glDrip(x0,x1,z0,z1,h,n){for(let i=0;i<n;i++){const L=rnd(.8,2.6);Cy(glG,rnd(.25,.6),.04,L,glM.ice,rnd(x0+1,x1-1),NXY+h-L/2,rnd(z0+1,z1-1),6);if(Math.random()<.6){const l2=rnd(.4,1.4);Cy(glG,.04,rnd(.2,.45),l2,glM.ice,rnd(x0+1,x1-1),NXY+l2/2,rnd(z0+1,z1-1),6);}}}
+/* stepped snowy hill over a chamber so it reads as a cave in a mountain */
+function glHill(x0,x1,z0,z1,h){const cx=(x0+x1)/2,cz=(z0+z1)/2,w=x1-x0+2*glTH,d=z1-z0+2*glTH,y=NXY+h+1.4;
+ Bx(glG,w-5,5,d-5,glM.rock,cx,y+2.5,cz);Bx(glG,w-14,5,d-14,glM.rock2,cx,y+7.5,cz);Bx(glG,w-22,3,d-22,glM.snow,cx,y+11.5,cz);
+ Sp(glG,1,glM.snow,cx,y+12,cz,(w-22)/2,2.6,(d-22)/2);
+ for(let i=0;i<9;i++){const a=rnd(0,TAU),s=rnd(1.6,3.6),px=cx+Math.cos(a)*(w/2+rnd(0,2)),pz=cz+Math.sin(a)*(d/2+rnd(0,2));
+  if(Math.abs(px-300)<9&&pz>-336&&pz<-262)continue;
+  const o=new T.Mesh(new T.DodecahedronGeometry(1,0),glM.rock);o.scale.set(s*1.3,s*.8,s);o.position.set(px,NXY+s*.3,pz);o.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));glG.add(o);}}
+/* chamber: walls with optional centred door gaps (n s e w), ceiling, floor, hill. skip = sides left open */
+function glRoom(name,x0,x1,z0,z1,h,doors,skip){doors=doors||'';skip=skip||'';
+ const cx=(x0+x1)/2,cz=(z0+z1)/2,GH=3,DH=4.2;
+ const wx=(za,zb,k)=>{if(skip.includes(k))return;if(doors.includes(k)){glWall(x0-glTH,cx-GH,za,zb,h);glWall(cx+GH,x1+glTH,za,zb,h);Bx(glG,2*GH,h-DH,zb-za,glM.rock2,cx,NXY+DH+(h-DH)/2,(za+zb)/2);}else glWall(x0-glTH,x1+glTH,za,zb,h);};
+ const wz=(xa,xb,k)=>{if(skip.includes(k))return;if(doors.includes(k)){glWall(xa,xb,z0,cz-GH,h);glWall(xa,xb,cz+GH,z1,h);Bx(glG,xb-xa,h-DH,2*GH,glM.rock2,(xa+xb)/2,NXY+DH+(h-DH)/2,cz);}else glWall(xa,xb,z0,z1,h);};
+ wx(z0-glTH,z0,'n');wx(z1,z1+glTH,'s');wz(x0-glTH,x0,'w');wz(x1,x1+glTH,'e');
+ Bx(glG,x1-x0+2*glTH,1.4,z1-z0+2*glTH,glM.rock2,cx,NXY+h+.7,cz);
+ Bx(glG,x1-x0,.1,z1-z0,glM.floor,cx,NXY+.05,cz);
+ GLI.push({name,x0:x0-(skip.includes('w')?glTH:0),x1,y0:NXY,y1:NXY+h,z0,z1});
+ glHill(x0,x1,z0,z1,h);}
+function glTunnel(name,x0,x1,za,zb,h){
+ glWall(x0-glTH,x0,za,zb,h);glWall(x1,x1+glTH,za,zb,h);
+ Bx(glG,x1-x0+2*glTH,1.4,zb-za,glM.rock2,(x0+x1)/2,NXY+h+.7,(za+zb)/2);
+ Bx(glG,x1-x0,.1,zb-za,glM.floor,(x0+x1)/2,NXY+.05,(za+zb)/2);
+ for(let z=za+2;z<zb-1;z+=4){Bx(glG,.4,h,.4,glM.wood,x0+.3,NXY+h/2,z);Bx(glG,.4,h,.4,glM.wood,x1-.3,NXY+h/2,z);Bx(glG,x1-x0,.4,.5,glM.wood,(x0+x1)/2,NXY+h-.3,z);}
+ GLI.push({name,x0,x1,y0:NXY,y1:NXY+h,z0:za-glTH,z1:zb+glTH});}
+function glTermW(id,x,z,face){Bx(glG,.9,1.1,.55,nxM.dark,x,NXY+.55,z);nxBox(NXB,x-.45,x+.45,NXY,NXY+1.1,z-.3,z+.3);const f={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[face];Bx(glG,f[0]?.05:.7,.42,f[1]?.05:.7,nxM.gn,x+f[0]*.3,NXY+.95,z+f[1]*.3);GLT.push({id,x,y:NXY,z});}
+function glTerm(H,id,x,z,face){H.prop(.9,1.1,.55,nxM.dark,x,z,0,1);const f={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[face];Bx(H.g,f[0]?.05:.7,.42,f[1]?.05:.7,nxM.gn,x+f[0]*.3,.6+.95,z+f[1]*.3);GLT.push({id,x:H.g.position.x+x,y:NXY+.6,z:H.g.position.z+z});}
+function glNode(k,x,z){const cr=k==='crystal',m=new T.Mesh(cr?new T.OctahedronGeometry(.8,0):new T.IcosahedronGeometry(.8,0),cr?glM.crys:glM.cobalt),y=NXY+.6;if(cr)m.scale.y=1.7;m.position.set(x,y,z);m.rotation.set(rnd(0,3),rnd(0,3),0);m.visible=false;scene.add(m);nodes.push({k,m,x,y,z,cool:0});}
+function glMkCrab(hx,hz){const g=new T.Group(),sh=new PH({color:0xd2ecf6,shininess:70,specular:0xffffff}),dk=new PH({color:0x5e8fae,shininess:30});
+ const b=new T.Mesh(new T.SphereGeometry(.5,10,7),sh);b.scale.set(1.25,.55,1);b.position.y=.36;g.add(b);
+ for(let i=-1;i<=1;i++)Bx(g,.12,.28,.2,dk,i*.3,.74,-.05);
+ for(const s of[-1,1]){for(let i=0;i<3;i++){const l=Bx(g,.6,.06,.07,dk,s*.62,.2,(i-1)*.3);l.rotation.z=-s*.45;}
+  const c=Bx(g,.3,.2,.5,sh,s*.42,.34,.62);c.rotation.y=s*.3;Sp(g,.07,BM(0x7fffff),s*.2,.55,.42);}
+ g.position.set(hx,NXY,hz);glG.add(g);glCrabs.push({m:g,x:hx,z:hz,hx,hz,hr:6,ang:rnd(0,6),t:0,sp:0});}
+function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T.MeshBasicMaterial({color:c}),wm=new T.MeshBasicMaterial({color:c,transparent:true,opacity:.55,side:T.DoubleSide,depthWrite:false}),g=new T.Group();
+ g.add(new T.Mesh(new T.SphereGeometry(.1,6,5),bm));
+ const wg=new T.PlaneGeometry(.42,.26).rotateX(-pi/2).translate(.21,0,0),wr=new T.Mesh(wg,wm),wl=new T.Mesh(wg,wm);wl.scale.x=-1;g.add(wr,wl);
+ g.position.set(hx,hy,hz);glG.add(g);glMoths.push({m:g,wr,wl,hx,hy,hz,r:rnd(1.2,3),s:rnd(.5,1.1),ph:rnd(0,6)});}
+{const M=nxM;
+ /* --- Borealis Research Station (enterable, pressurised) --- */
+ const i0=NXI.length,H=nxRoom({id:'sta',name:'Borealis Station',x:GLST.x,z:GLST.z,w:26,d:14,doors:'ns',roof:'caps'});
+ nxTube(300,-265,300,-277);
+ nxTube(300,-251,300,-246);
+ [[1.6,.09,M.yel],[1.78,.2,M.blue]].forEach(q=>{const r=new T.Mesh(new T.TorusGeometry(q[0],q[1],8,28),q[2]);r.position.set(300,NXY+1.75,-245.9);glG.add(r);});
+ for(let i=i0;i<NXI.length;i++)NXI[i].gl=1;
+ H.prop(1.6,1.3,.9,M.hull2,-9,-6,0,1);Bx(H.g,1.2,.5,.05,M.gn,-9,1.4,-5.52);
+ H.prop(4,.9,1.4,M.hull2,-4,-3.2,0,1);H.prop(4,.9,1.4,M.hull2,5,3.2,0,1);H.prop(5,.5,.8,M.dark,-8,5.6,0,1);
+ glTerm(H,'sta1',9,-6,'s');glTerm(H,'sta2',-9,5.7,'n');glTerm(H,'sta3',9,5.7,'n');
+ const crate=(x,z,s,ry)=>{Bx(glG,s,s,s,M.hull,x,NXY+s/2,z).rotation.y=ry;Bx(glG,s+.02,.18,s+.02,M.org,x,NXY+s*.62,z).rotation.y=ry;nxBox(NXB,x-s*.75,x+s*.75,NXY,NXY+s,z-s*.75,z+s*.75);};
+ crate(310,-242,1.4,.3);crate(311.6,-243,1,-.2);crate(309,-244.3,1.1,.6);crate(288,-243,1.3,.1);
+ Cy(glG,.3,.45,14,M.dark,320,NXY+7,-244,10);nxBeacon.push(Sp(glG,.3,BM(0xff3b2a),320,NXY+14.4,-244));
+ [[286,-236],[314,-236],[270,-232],[330,-232]].forEach(q=>{Cy(glG,.08,.12,3.4,M.dark,q[0],NXY+1.7,q[1],6);Sp(glG,.22,BM(0xfff0c8),q[0],NXY+3.5,q[1]);});
+ /* --- Ice Cavern, tunnel, Crystal Grotto, Mining Facility --- */
+ glRoom('Ice Cavern',278,322,-317,-277,10,'sne');
+ glTunnel('Mine Tunnel',296,304,-331,-319,7);
+ glRoom('Mining Facility',272,328,-375,-333,11,'s');
+ glRoom('Crystal Grotto',324,352,-309,-285,8,'','w');
+ glDrip(278,322,-317,-277,10,34);glDrip(272,328,-375,-333,11,26);glDrip(324,352,-309,-285,8,20);
+ /* cavern: expedition camp, ice columns, crystals */
+ [[292,-284],[309,-283]].forEach(q=>{const t=new T.Mesh(new T.ConeGeometry(2,2.2,4),glM.tent);t.rotation.y=pi/4;t.position.set(q[0],NXY+1.1,q[1]);glG.add(t);nxBox(NXB,q[0]-1.4,q[0]+1.4,NXY,NXY+1.6,q[1]-1.4,q[1]+1.4);});
+ crate(287,-288,1.2,.4);crate(313,-289,1.1,-.3);
+ [[288,-300],[312,-298],[290,-309],[310,-310]].forEach(q=>{Cy(glG,1.1,1.3,10,glM.ice,q[0],NXY+5,q[1],10);nxBox(NXB,q[0]-1.1,q[0]+1.1,NXY,NXY+10,q[1]-1.1,q[1]+1.1);});
+ glCry(285,-306,1.6);glCry(313,-306,1.3,glM.crys2);glCry(298,-312,1);glCry(314,-284,1.1);glCry(282,-290,1.2,glM.crys2);
+ glTermW('cave1',296,-283,'e');
+ /* grotto */
+ glCry(338,-297,3.2);glCry(330,-290,1.8,glM.crys2);glCry(346,-292,2);glCry(333,-305,2.2);glCry(346,-305,1.8,glM.crys2);glCry(350,-298,1.4);
+ /* mine */
+ Bx(glG,.12,.1,19,glM.steel,298,NXY+.1,-342.5);Bx(glG,.12,.1,19,glM.steel,302,NXY+.1,-342.5);
+ for(let z=-335;z>-352;z-=1.5)Bx(glG,5,.08,.35,glM.wood,300,NXY+.08,z);
+ const cart=(x,z,ry,tilt)=>{const c=new T.Group();c.position.set(x,NXY+.1,z);c.rotation.y=ry;c.rotation.z=tilt||0;glG.add(c);
+  Bx(c,2.4,1.2,1.6,glM.rust,0,.9,0);for(const a of[-1,1])for(const b of[-1,1])Cy(c,.3,.3,.2,glM.dark||M.dark,a*.9,.3,b*.8,10).rotation.x=pi/2;
+  for(let k=0;k<5;k++)Sp(c,.35,glM.cobalt,rnd(-.8,.8),1.55,rnd(-.5,.5),1,.8,1);nxBox(NXB,x-1.3,x+1.3,NXY,NXY+1.6,z-1.3,z+1.3);};
+ cart(300,-338,pi/2,0);cart(300,-344,pi/2,0);cart(289,-346,.5,.35);
+ /* drill rig (scan target) */
+ Bx(glG,9,1.2,9,glM.steel,282,NXY+.6,-355);nxBox(NXB,277.5,286.5,NXY,NXY+1.2,-359.5,-350.5);
+ Cy(glG,.55,.75,9.4,glM.steel,282,NXY+5.9,-355,10);nxBox(NXB,281.2,282.8,NXY,NXY+10.6,-355.8,-354.2);
+ Bx(glG,3,2,3,glM.rust,282,NXY+10,-355);Cy(glG,.9,.05,3.5,glM.rust,282,NXY+1.5,-355,10).rotation.z=pi;
+ for(const z of[-340,-355,-368])for(const x of[278,322]){Bx(glG,.7,11,.7,glM.steel,x,NXY+5.5,z);nxBox(NXB,x-.35,x+.35,NXY,NXY+11,z-.35,z+.35);}
+ for(const z of[-340,-355,-368])Bx(glG,44,.6,.6,glM.steel,300,NXY+10.4,z);
+ for(const z of[-340,-352,-365])for(const x of[280,300,320])Sp(glG,.25,glM.lamp,x,NXY+9.6,z);
+ /* collapsed east wing */
+ for(let i=0;i<16;i++){const s=rnd(1.4,3.2),o=new T.Mesh(new T.DodecahedronGeometry(1,0),glM.rock);o.scale.set(s*1.2,s*.9,s);o.position.set(rnd(315,326),NXY+s*.4,rnd(-352,-338));o.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));glG.add(o);}
+ nxBox(NXB,313,327,NXY,NXY+4,-353,-337);
+ /* sealed Drill Core hatch on the back wall */
+ const hh=Cy(glG,3.2,3.2,.5,glM.steel,300,NXY+3.6,-374.6,24);hh.rotation.x=pi/2;
+ glG.add(Object.assign(new T.Mesh(new T.TorusGeometry(3,.15,8,28),glM.lamp),{position:new T.Vector3(300,NXY+3.6,-374.3)}));
+ glTermW('mine1',276,-337,'e');glTermW('mine2',288,-350,'w');glTermW('mine3',300,-372.6,'s');
+ glCry(274,-352,1.6);glCry(326,-366,1.8,glM.crys2);glCry(274,-368,1.2);
+ /* resource nodes */
+ [[330,-292],[346,-294],[334,-304],[344,-305],[329,-300],[349,-299],[284,-310],[314,-312]].forEach(q=>glNode('crystal',q[0],q[1]));
+ [[276,-345],[276,-362],[324,-370],[310,-372],[290,-372],[274,-372],[286,-340],[322,-336],[284,-292],[316,-312]].forEach(q=>glNode('cobalt',q[0],q[1]));
+ /* creatures */
+ [[292,-238],[308,-236],[300,-230],[326,-240],[274,-240],[340,-232],[262,-236]].forEach(q=>glMkCrab(q[0],q[1]));
+ [[290,-300],[310,-290],[300,-310],[285,-285],[315,-305],[295,-290],[305,-300],[280,-312],[332,-298],[344,-292],[340,-305],[348,-298],[330,-290],[336,-306],[285,-345],[315,-340]].forEach(q=>glMkMoth(q[0],NXY+rnd(3,6),q[1]));
+ {const seg=[];for(let i=0;i<14;i++){const m=new T.Mesh(new T.SphereGeometry(1.5-i*.06,12,9),glM.borer);glG.add(m);seg.push(m);}glBorer={seg,cx:300,cz:-361,r:7};}
+}
+/* --- interaction, scanning, archive, per-frame --- */
+function glRead(t){const L=GLLORE[t.id],first=!flags['gl_'+t.id];flags['gl_'+t.id]=1;
+ toast((first?'Logged: ':'Archive: ')+L.t,'a');blip(880,.3);say('BOREALIS · '+L.t+' — '+L.x);
+ if(first){const lo=GLLOOT[t.id];if(lo)Object.keys(lo).forEach(k=>{inv[k]=(inv[k]|0)+lo[k];});
+  const n=Object.keys(GLLORE).filter(k=>flags['gl_'+k]).length;toast('Borealis files '+n+'/'+Object.keys(GLLORE).length,'a');}
+ saveDirty=true;saveGame(true);}
+window.__glUse=()=>{if(cine)return null;for(const t of GLT)if(Math.hypot(P.pos.x-t.x,P.pos.z-t.z)<2.6&&Math.abs(P.pos.y-t.y)<3.2)return {l:(flags['gl_'+t.id]?'Review ':'Read ')+GLLORE[t.id].t,a:()=>glRead(t)};return null;};
+window.__glCave=p=>{if(!inGL(p.x,p.z,4))return null;for(const b of GLI)if(p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1&&p.z>b.z0&&p.z<b.z1)return b;return null;};
+window.__glFab=()=>Math.hypot(P.pos.x-291,P.pos.z+264)<3.4&&Math.abs(P.pos.y-NXY)<3.5;
+window.__p2Count=()=>['borealis','rimecrab','lumenmoth','crystal','drillrig','borer'].filter(k=>codex[k]).length;
+window.__glScan=cb=>{cb('borealis',GLST.x,NXY+4,GLST.z,16);cb('drillrig',282,NXY+5,-355,8);cb('crystal',338,NXY+3,-297,5);cb('crystal',285,NXY+2,-306,3);
+ for(const c of glCrabs)cb('rimecrab',c.x,c.m.position.y+.4,c.z,1.3);
+ for(const m of glMoths){const q=m.m.position;cb('lumenmoth',q.x,q.y,q.z,1.2);}
+ if(glBorer)cb('borer',glBorer.seg[0].position.x,NXY+1.5,glBorer.seg[0].position.z,3.2);};
+window.__glArchive=()=>{if(!flags.collapsed)return '';const ks=Object.keys(GLLORE),n=ks.filter(k=>flags['gl_'+k]).length,d=Math.round(Math.hypot(P.pos.x-GLST.x,P.pos.z-GLST.z));
+ let h='<h2>Borealis Archive '+n+'/'+ks.length+'</h2><div class="row"><div><p>Borealis Station is '+d+' m from you (x '+GLST.x+', z '+GLST.z+').</p></div></div>';
+ ks.forEach(k=>{const f=flags['gl_'+k];h+='<div class="row"><div><div>'+(f?GLLORE[k].t:'Unread file')+'</div><p>'+(f?GLLORE[k].x:'Find the terminal at Borealis.')+'</p></div></div>';});
+ h+='<h2>Blueprints</h2>';Object.keys(GLBP).forEach(k=>{const u=flags['bp_'+k];h+='<div class="row"><div><div>'+(u?GLBP[k][0]:'Locked blueprint')+'</div><p>'+(u?'Unlocked. Build it at a Fabricator.':BPHINT[k])+'</p></div></div>';});
+ return h;};
+function glTick(dt){
+ const t=time;
+ for(const c of glCrabs){const dx=P.pos.x-c.x,dz=P.pos.z-c.z,flee=Math.hypot(dx,dz)<7&&Math.abs(P.pos.y-NXY)<6;c.t-=dt;
+  if(flee){c.ang=Math.atan2(-dx,-dz);c.sp=2.6;}else if(c.t<=0){c.ang+=rnd(-1.8,1.8);c.t=rnd(1.5,4);c.sp=Math.random()<.4?0:rnd(.3,.8);}
+  const nx=c.x+Math.sin(c.ang)*c.sp*dt,nz=c.z+Math.cos(c.ang)*c.sp*dt;
+  if(Math.hypot(nx-c.hx,nz-c.hz)<c.hr){c.x=nx;c.z=nz;}else c.ang+=pi*.8;
+  c.m.position.set(c.x,elevation(c.x,c.z)+(c.sp?Math.abs(Math.sin(t*10))*.04:0),c.z);c.m.rotation.y=c.ang;}
+ for(const m of glMoths){const a=t*m.s+m.ph,f=Math.sin(t*26+m.ph)*.9;m.m.position.set(m.hx+Math.sin(a)*m.r,m.hy+Math.sin(a*1.7)*.9,m.hz+Math.cos(a*.8)*m.r);m.m.rotation.y=a;m.wr.rotation.z=f;m.wl.rotation.z=-f;}
+ if(glBorer){const w=glBorer;for(let i=0;i<w.seg.length;i++){const ph=t*1.1-i*.5,a=t*.22-i*.13;w.seg[i].position.set(w.cx+Math.cos(a)*w.r,NXY+Math.sin(ph)*2.6+.2,w.cz+Math.sin(a)*w.r);}}
+ if(state!=='play'||P.dead)return;
+ if(!flags.glSeen&&Math.hypot(P.pos.x-GLST.x,P.pos.z-GLST.z)<170){flags.glSeen=1;say('MARA: Surface contact, north-east. A glacier with a powered station on it. Borealis. It was not on any chart until the cage fell.');toast('New location: Borealis Glacier','a');saveDirty=true;}
+ const cc2=window.__glCave(P.pos);
+ if(cc2&&cc2.name==='Ice Cavern'&&!flags.glCave){flags.glCave=1;say('MARA: Ice cave. No wind, but the walls are ringing. Lamp on. Watch the lights that drift. They are alive.');saveDirty=true;}
+ if(cc2&&cc2.name==='Mining Facility'&&!flags.glMine){flags.glMine=1;say('MARA: A working mine, abandoned mid-shift. Something moves under the floor at the far end. Keep scanning. It has not noticed you, or does not mind.');saveDirty=true;}
+ if(flags.collapsed&&!flags.glHint){flags.glHint=1;setTimeout(()=>say('MARA: Correction to my last message. The collapse opened a seismic scar north-east, ending at a station called Borealis on a glacier. I am marking it. That is our next lead.'),9000);saveDirty=true;}
+ for(const k in GLBP)if(!flags['bp_'+k]&&GLBP[k][1]()){flags['bp_'+k]=1;toast('Blueprint unlocked: '+GLBP[k][0],'a');blip(1040,.5);say('MARA: Blueprint filed: '+GLBP[k][0]+'. Any Fabricator can build it.');saveDirty=true;}
+}
 const LPL=[0,1,2,3].map(()=>{const l=new T.PointLight(0xb8dce8,0,8,2);scene.add(l);return l;});
 const LROOM=new Set([8,9,10,11,12,13,14,16,17]);
 let stepT=0,wasG=false,fallV=0,lpT=0;
@@ -2038,7 +2218,7 @@ let lt=performance.now(),inH=false;
   if(cine&&state==='play')cineTick(dt);
     animHatches(dt);
   updatePets(dt);
-  updDecorLights(dt);nxTick(dt);
+  updDecorLights(dt);nxTick(dt);glTick(dt);
   if(state==='play'&&!P.dead){
     let h=false;
     h=isDry(P.pos);window.hab.dry=h;window.hab.climb=h&&inClimb();
@@ -2197,4 +2377,3 @@ requestAnimationFrame(frame);
 })();
 </script>
 </body></html>
-
