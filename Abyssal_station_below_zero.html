@@ -776,7 +776,6 @@ const RECIPES=[
  {id:'glide2',bp:'glide2',n:'Seaglide Mk II',d:'Swim 80% faster.',in:{titanium:5,cobalt:4,crystal:1},g:'glide2'},
  {id:'suit3',bp:'suit3',n:'Pressure Suit Mk III',d:'Rated to 250 m.',in:{titanium:8,cobalt:5,crystal:3},g:'suit3'},
  {id:'flare2',bp:'flare2',n:'Lumen Flares ×6',d:'Six brighter flares.',in:{crystal:1,scrap:2},fn:()=>inv.flare+=6}];
- {id:'locker',n:'Wall Locker',d:'Place on a module wall. Store & retrieve items.',in:{scrap:3,copper:1},
 /* placeable interior objects */
 const placedInterior=[]; // {type:'fab'|'locker', pos, rot, mesh, inv?:{}}
 const CODEX={
@@ -1907,8 +1906,8 @@ const nxM={
 };
 const nxBox=(a,x0,x1,y0,y1,z0,z1)=>a.push({x0,x1,y0,y1,z0,z1});
 function nxNear(p){return (Math.abs(p.x-NXR.x)<=NXR.hx+4&&Math.abs(p.z-NXR.z)<=NXR.hz+4)||(Math.abs(p.x-GLR.x)<=GLR.hx+4&&Math.abs(p.z-GLR.z)<=GLR.hz+4);}
-function nxDry(p){if(!nxNear(p))return null;for(const b of NXI)if(p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1&&p.z>b.z0&&p.z<b.z1)return b;return null;
-function nxCollide(p,v){if(!nxNear(p))return;return b?((b.gl?'BOREALIS · ':'PROJECT NEXUS · ')+for(const b of NXB)pushBox(p,v,b);}
+function nxDry(p){if(!nxNear(p))return null;for(const b of NXI)if(p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1&&p.z>b.z0&&p.z<b.z1)return b;return null;}
+function nxCollide(p,v){if(!nxNear(p))return;for(const b of NXB)pushBox(p,v,b);}
 function nxTri(g,x,y,z,s,ry){const t=new T.Group();t.position.set(x,y,z);t.rotation.y=ry||0;g.add(t);
  const m=nxM.dark,L=Math.hypot(s/2,s*.92),a=Math.atan2(s/2,s*.92);
  Bx(t,.14,L,.05,m,-s/4,s*.46,0).rotation.z=-a;Bx(t,.14,L,.05,m,s/4,s*.46,0).rotation.z=a;Bx(t,s*.92,.14,.05,m,0,.07,0);return t;}
@@ -2021,7 +2020,7 @@ function nxRead(t){const L=NXLORE[t.id],first=!flags['nx_'+t.id],tot=Object.keys
   if(n===tot)setTimeout(()=>say('MARA: That is the whole file. NEXUS was the key, Nivalis the lock, the Relic the door. Whoever cut the lights here did not stop the signal. Ask what is still listening on this island at night.'),1500);}
  saveDirty=true;saveGame(true);}
 window.__nxUse=()=>{if(cine)return null;for(const t of NXT)if(Math.hypot(P.pos.x-t.x,P.pos.z-t.z)<2.6&&Math.abs(P.pos.y-t.y)<3.2)return {l:(flags['nx_'+t.id]?'Review ':'Read ')+NXLORE[t.id].t,a:()=>nxRead(t)};return null;};
-window.__nxZone=()=>{const b=nxDry(P.pos);return b?('PROJECT NEXUS · '+(b.name||'CORRIDOR').toUpperCase()):null;};
+window.__nxZone=()=>{const b=nxDry(P.pos);return b?((b.gl?'BOREALIS · ':'PROJECT NEXUS · ')+(b.name||'CORRIDOR').toUpperCase()):null;
 window.__nxArchive=()=>{const ks=Object.keys(NXLORE),n=ks.filter(k=>flags['nx_'+k]).length,d=Math.round(Math.hypot(P.pos.x-NXC.x,P.pos.z-NXC.z));
  let h='<h2>Project NEXUS Archive '+n+'/'+ks.length+'</h2><div class="row"><div><p>Nexus Island is '+d+' m from you (x '+NXC.x+', z '+NXC.z+').</p></div></div>';
  ks.forEach(k=>{const f=flags['nx_'+k];h+='<div class="row"><div><div>'+(f?NXLORE[k].t:'Unread file')+'</div><p>'+(f?NXLORE[k].x:'Find the terminal on Nexus Island.')+'</p></div></div>';});return h;};
@@ -2154,7 +2153,7 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
  nxBox(NXB,313,327,NXY,NXY+4,-353,-337);
  /* sealed Drill Core hatch on the back wall */
  const hh=Cy(glG,3.2,3.2,.5,glM.steel,300,NXY+3.6,-374.6,24);hh.rotation.x=pi/2;
- glG.add(Object.assign(new T.Mesh(new T.TorusGeometry(3,.15,8,28),glM.lamp),{position:new T.Vector3(300,NXY+3.6,-374.3)}));
+ {const hr=new T.Mesh(new T.TorusGeometry(3,.15,8,28),glM.lamp);hr.position.set(300,NXY+3.6,-374.3);glG.add(hr);}
  glTermW('mine1',276,-337,'e');glTermW('mine2',288,-350,'w');glTermW('mine3',300,-372.6,'s');
  glCry(274,-352,1.6);glCry(326,-366,1.8,glM.crys2);glCry(274,-368,1.2);
  /* resource nodes */
