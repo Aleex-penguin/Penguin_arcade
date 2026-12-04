@@ -852,8 +852,7 @@ function applySave(d){
   if(typeof window.__decImport==='function')window.__decImport(d.dec||[]);
   if(typeof CRATE!=='undefined'){CRATE.taken=!!(inv.charges>=1||(d.flags&&d.flags.crateTaken));if(CRATE.m)CRATE.m.visible=!CRATE.taken;}
   if(typeof SITES!=='undefined')SITES.forEach(s=>{s.visited=!!(d.flags&&d.flags['site_'+s.id]);});
-  if(flags.coreOpen){const H=window.__drillHatch;if(H){H.open=1;H.mesh.visible=false;H.ring.material=new T.MeshBasicMaterial({color:0x6ff0c0});}
-    const C=window.__coreRoom;if(C){C.active=1;C.light.intensity=2.4;}}
+  if(flags.coreOpen&&window.__openCorePath)window.__openCorePath();
   lastSaveAt=d.t||Date.now();
   return true;
 }
@@ -2283,7 +2282,7 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
  /* --- Ice Cavern, tunnel, Crystal Grotto, Mining Facility --- */
  glRoom('Ice Cavern',278,322,-317,-277,10,'sne');
  glTunnel('Mine Tunnel',296,304,-331,-319,7);
- glRoom('Mining Facility',272,328,-375,-333,11,'s');
+ glRoom('Mining Facility',272,328,-375,-333,11,'ns'); /* n = hatch wall toward Deep Core, s = entry from cave */
  glRoom('Crystal Grotto',324,352,-309,-285,8,'','w');
  glDrip(278,322,-317,-277,10,34);glDrip(272,328,-375,-333,11,26);glDrip(324,352,-309,-285,8,20);
  /* cavern: expedition camp, ice columns, crystals */
@@ -2311,21 +2310,43 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
  /* collapsed east wing */
  for(let i=0;i<16;i++){const s=rnd(1.4,3.2),o=new T.Mesh(new T.DodecahedronGeometry(1,0),glM.rock);o.scale.set(s*1.2,s*.9,s);o.position.set(rnd(315,326),NXY+s*.4,rnd(-352,-338));o.rotation.set(rnd(0,3),rnd(0,3),rnd(0,3));glG.add(o);}
  nxBox(NXB,313,327,NXY,NXY+4,-353,-337);
- /* Drill Core hatch on the back wall — opens once the player has Mk III suit + charges + mine logs */
+ /* Drill Core hatch on the back (north) wall of the mine — opens with Mk III + charges */
  const hh=Cy(glG,3.2,3.2,.5,glM.steel,300,NXY+3.6,-374.6,24);hh.rotation.x=pi/2;
  const hr=new T.Mesh(new T.TorusGeometry(3,.15,8,28),glM.lamp);hr.position.set(300,NXY+3.6,-374.3);glG.add(hr);
- window.__drillHatch={mesh:hh,ring:hr,x:300,y:NXY+3.6,z:-374.3,open:0};
- /* Deep Core chamber beyond the hatch (revealed after opening) */
+ /* solid hatch plate blocks the north door gap until breached */
+ nxBox(NXB,297,303,NXY,NXY+4.2,-376.5,-373.5);
+ const hatchBoxIdx=NXB.length-1;
+ window.__drillHatch={mesh:hh,ring:hr,x:300,y:NXY+3.6,z:-374.3,open:0,box:NXB[hatchBoxIdx]};
+ /* Deep Core chamber beyond the hatch + connector tunnel (tunnel is built when the hatch opens) */
  const CORE_Z=-392;
- glRoom('Deep Core',286,314,CORE_Z-18,CORE_Z,9,'s');
+ glRoom('Deep Core',286,314,CORE_Z-18,CORE_Z,9,'s'); /* door gap on the side facing the mine */
  glDrip(286,314,CORE_Z-18,CORE_Z,9,12);
  glCry(300,CORE_Z-10,2.4);glCry(292,CORE_Z-6,1.6,glM.crys2);glCry(308,CORE_Z-8,1.8);
  Cy(glG,2.2,2.4,1,glM.steel,300,NXY+.5,CORE_Z-12,16);
  const coreGlow=Sp(glG,.8,BM(0x7ffcff),300,NXY+2.2,CORE_Z-12);coreGlow.scale.set(1,1.4,1);
  const coreLight=new T.PointLight(0x48e0ff,0,28,2);coreLight.position.set(300,NXY+3,CORE_Z-12);glG.add(coreLight);
- window.__coreRoom={glow:coreGlow,light:coreLight,z:CORE_Z,active:0};
- glTermW('core1',292,CORE_Z-4,'e');
+ window.__coreRoom={glow:coreGlow,light:coreLight,z:CORE_Z,active:0,tunnelBuilt:0};
+ glTermW('core1',292,CORE_Z-6,'e');
  glTermW('mine1',276,-337,'e');glTermW('mine2',288,-350,'w');glTermW('mine3',300,-372.6,'s');
+ /* open collision + build the tunnel from mine → Deep Core */
+ window.__openCorePath=function(){
+  const H=window.__drillHatch;
+  /* remove the solid hatch plate collision */
+  if(H&&H.box){const i=NXB.indexOf(H.box);if(i>=0)NXB.splice(i,1);H.box=null;}
+  /* clear any leftover solid blocks in the corridor */
+  for(let i=NXB.length-1;i>=0;i--){
+   const b=NXB[i],midX=(b.x0+b.x1)/2,midZ=(b.z0+b.z1)/2;
+   if(midZ<=-373&&midZ>=-394&&Math.abs(midX-300)<7&&(b.x1-b.x0)<16&&(b.z1-b.z0)<6)NXB.splice(i,1);
+  }
+  if(H){H.open=1;H.mesh.visible=false;H.ring.material=new T.MeshBasicMaterial({color:0x6ff0c0});}
+  const C=window.__coreRoom;if(C){C.active=1;C.light.intensity=2.4;}
+  /* build the connector tunnel once */
+  if(C&&!C.tunnelBuilt){
+   C.tunnelBuilt=1;
+   glTunnel('Core Access',294,306,-392,-375,7);
+   for(const z of[-380,-386])Sp(glG,.2,glM.lamp,300,NXY+5.5,z);
+  }
+ };
  glCry(274,-352,1.6);glCry(326,-366,1.8,glM.crys2);glCry(274,-368,1.2);
  /* resource nodes */
  [[330,-292],[346,-294],[334,-304],[344,-305],[329,-300],[349,-299],[284,-310],[314,-312]].forEach(q=>glNode('crystal',q[0],q[1]));
@@ -2343,26 +2364,28 @@ function glRead(t){const L=GLLORE[t.id],first=!flags['gl_'+t.id];flags['gl_'+t.i
  saveDirty=true;saveGame(true);}
 function canOpenCore(){return !!(gear.suit3&&(inv.charges|0)>=1&&flags.gl_mine3&&!flags.coreOpen);}
 function openDrillCore(){
-  if(flags.coreOpen)return;
+  if(flags.coreOpen){if(window.__openCorePath)window.__openCorePath();return;}
   if(!gear.suit3){toast('Need Pressure Suit Mk III','w');return;}
   if((inv.charges|0)<1){toast('Need Demolition Charges','w');return;}
   if(!flags.gl_mine3){toast('Read the Drill Core Hatch log first','w');return;}
   flags.coreOpen=1;inv.charges=Math.max(0,(inv.charges|0)-1);
-  const H=window.__drillHatch;if(H){H.open=1;H.mesh.visible=false;H.ring.material=new T.MeshBasicMaterial({color:0x6ff0c0});}
-  const C=window.__coreRoom;if(C){C.active=1;C.light.intensity=2.4;}
-  /* open path in collision: remove blocking box near hatch */
-  for(let i=NXB.length-1;i>=0;i--){const b=NXB[i];if(b.z0<-376&&b.z1>-373&&Math.abs((b.x0+b.x1)/2-300)<5)NXB.splice(i,1);}
-  toast('Drill Core hatch breached','a');blip(180,.5);
-  say('MARA: Charge set. Seal failed inward. Air is moving from below — warm, mineral, not toxic. Go carefully. The pulse just skipped a beat.');
+  if(window.__openCorePath)window.__openCorePath();
+  /* visual breach: dark opening in the wall so the path is obvious */
+  const hole=new T.Mesh(new T.CylinderGeometry(2.8,2.8,.6,20),new T.MeshBasicMaterial({color:0x040810}));
+  hole.rotation.x=Math.PI/2;hole.position.set(300,NXY+3.2,-374.5);glG.add(hole);
+  toast('Drill Core hatch breached — path open','a');blip(180,.5);
+  say('MARA: Charge set. Seal failed inward. A corridor runs deeper under the ice. Air is warm and mineral, not toxic. Walk through the breach. The pulse log is in the chamber beyond.');
   saveDirty=true;saveGame(true);
 }
 window.__glUse=()=>{if(cine)return null;
   const H=window.__drillHatch;
-  if(H&&!flags.coreOpen&&Math.hypot(P.pos.x-H.x,P.pos.z-H.z)<4&&Math.abs(P.pos.y-H.y)<4){
-    if(canOpenCore())return {l:'Breach Drill Core (uses 1 charge)',a:openDrillCore};
-    return {l:'Drill Core hatch (sealed — need Mk III + charges)',a:()=>toast(gear.suit3?((inv.charges|0)<1?'Need demolition charges':'Read the hatch terminal first'):'Need Pressure Suit Mk III','w')};
+  if(H&&Math.hypot(P.pos.x-H.x,P.pos.z-H.z)<4.5&&Math.abs(P.pos.y-H.y)<4){
+    if(!flags.coreOpen){
+      if(canOpenCore())return {l:'Breach Drill Core (uses 1 charge)',a:openDrillCore};
+      return {l:'Drill Core hatch (sealed — need Mk III + charges)',a:()=>toast(gear.suit3?((inv.charges|0)<1?'Need demolition charges':'Read the hatch terminal first'):'Need Pressure Suit Mk III','w')};
+    }
   }
-  for(const t of GLT)if(Math.hypot(P.pos.x-t.x,P.pos.z-t.z)<2.6&&Math.abs(P.pos.y-t.y)<3.2)return {l:(flags['gl_'+t.id]?'Review ':'Read ')+GLLORE[t.id].t,a:()=>glRead(t)};
+  for(const t of GLT)if(Math.hypot(P.pos.x-t.x,P.pos.z-t.z)<2.8&&Math.abs(P.pos.y-t.y)<3.5)return {l:(flags['gl_'+t.id]?'Review ':'Read ')+GLLORE[t.id].t,a:()=>glRead(t)};
   return null;
 };
 window.__glCave=p=>{if(!inGL(p.x,p.z,4))return null;for(const b of GLI)if(p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1&&p.z>b.z0&&p.z<b.z1)return b;return null;};
