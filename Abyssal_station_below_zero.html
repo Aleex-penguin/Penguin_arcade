@@ -338,12 +338,15 @@ const terrain=(function(){
    m.lerp(I,clamp((sl-.1)*2.4,0,.75)*(1-t*.55));
    if(e>-40)m.lerp(RK2,clamp((sl-.12)*2.2,0,.6)*(1-t));
    const td=Math.hypot(x-TRENCH.x,z-TRENCH.z);
-   if(td<200)m.lerp(TR,sst(40,180,td)*.85);
+   if(td<200)m.lerp(TR,sst(40,180,td)*.9);
    const th=Math.hypot(x-THERM.x,z-THERM.z);
    if(th<150){
      const tw=1-sst(25,130,th);
-     m.lerp(THC,tw*.55);m.lerp(THW,tw*.25*(1-t));
+     m.lerp(THC,tw*.6);m.lerp(THW,tw*.32*(1-t));
    }
+   /* Borealis shelf seafloor — pale mineral blue where cobalt veins run */
+   const gd=Math.hypot(x-GLC.x,z-GLC.z);
+   if(gd>50&&gd<190&&e<-8)m.lerp(new T.Color(0x2a5080),sst(50,170,gd)*.45);
   }
   c[i*3]=m.r*v;c[i*3+1]=m.g*v;c[i*3+2]=m.b*v;
  }
@@ -652,15 +655,30 @@ function visitSite(s){
 }
 
 /* resource nodes */
-const nodes=[],NK={scrap:[0x8f8f98,new T.BoxGeometry(1.45,.42,1.05),0,5,90],copper:[0xc9763a,new T.IcosahedronGeometry(.72,0),0,5,110],quartz:[0x9fefff,new T.OctahedronGeometry(.72,0),1,5,130],titanium:[0xb8c8d8,new T.IcosahedronGeometry(.82,0),0,45,180]};
-{const cnt={scrap:55,copper:42,quartz:50,titanium:40};for(const k in cnt){const [col,geo,em,dmin,dmax]=NK[k];
- const mat=em?new T.MeshBasicMaterial({color:col}):new T.MeshPhongMaterial({color:col,shininess:35,emissive:em?0x000000:0x0a0a12});
+const nodes=[],NK={scrap:[0x8f8f98,new T.BoxGeometry(1.45,.42,1.05),0,5,90],copper:[0xc9763a,new T.IcosahedronGeometry(.72,0),0,5,110],quartz:[0x9fefff,new T.OctahedronGeometry(.72,0),1,5,130],titanium:[0xb8c8d8,new T.IcosahedronGeometry(.82,0),0,45,180],cobalt:[0x3a6ac8,new T.IcosahedronGeometry(.78,0),1,25,160]};
+{const cnt={scrap:55,copper:42,quartz:50,titanium:40,cobalt:0};for(const k in cnt){const [col,geo,em,dmin,dmax]=NK[k];
+ const mat=em?new T.MeshBasicMaterial({color:col}):new T.MeshPhongMaterial({color:col,shininess:35,emissive:em?0x0a1a3a:0x0a0a12});
  let n=0,t=0;
  while(n<cnt[k]&&t++<8000){const x=rnd(-620,620),z=rnd(-620,620),d=depthAt(x,z);if(d<dmin||d>dmax)continue;if(Math.hypot(x-BASE.x,z-BASE.z)<15)continue;
   const m=new T.Mesh(geo,mat);m.position.set(x,-d+.55,z);m.rotation.set(rnd(0,3),rnd(0,3),0);m.visible=false;scene.add(m);nodes.push({k,m,x,y:-d+.55,z,cool:0});n++;}}
  for(let i=0;i<6;i++){const a=i/6*TAU,x=BASE.x+Math.cos(a)*22.5,z=BASE.z+Math.sin(a)*22.5,k=['scrap','copper','quartz'][i%3],
   m=new T.Mesh(NK[k][1],NK[k][2]?new T.MeshBasicMaterial({color:NK[k][0]}):new T.MeshPhongMaterial({color:NK[k][0]}));
   m.position.set(x,-depthAt(x,z)+.55,z);m.visible=false;scene.add(m);nodes.push({k,m,x,y:m.position.y,z,cool:0});}}
+ /* underwater cobalt veins near Borealis Glacier (mine runoff into the shelf) */
+ {const col=NK.cobalt[0],geo=NK.cobalt[1],mat=new T.MeshBasicMaterial({color:col});
+  let n=0,t=0;while(n<28&&t++<4000){const a=rnd(0,TAU),rr=rnd(40,160),x=GLC.x+Math.cos(a)*rr+rnd(-20,20),z=GLC.z+Math.sin(a)*rr+rnd(-20,20);
+   const d=depthAt(x,z);if(d<18||d>95||elevation(x,z)>-8)continue;if(inGL(x,z,8))continue;
+   const m=new T.Mesh(geo,mat);m.position.set(x,-d+.55,z);m.rotation.set(rnd(0,3),rnd(0,3),0);m.visible=false;scene.add(m);nodes.push({k:'cobalt',m,x,y:-d+.55,z,cool:0});n++;}}
+ /* Abyssal Trench: extra deep titanium + quartz */
+ {let n=0,t=0;while(n<22&&t++<3000){const a=rnd(0,TAU),rr=rnd(10,150),x=TRENCH.x+Math.cos(a)*rr,z=TRENCH.z+Math.sin(a)*rr,d=depthAt(x,z);
+   if(d<60||d>200)continue;const k=Math.random()<.55?'titanium':'quartz',[col,geo,em]=NK[k];
+   const m=new T.Mesh(geo,em?new T.MeshBasicMaterial({color:col}):new T.MeshPhongMaterial({color:col,shininess:35}));
+   m.position.set(x,-d+.55,z);m.rotation.set(rnd(0,3),rnd(0,3),0);m.visible=false;scene.add(m);nodes.push({k,m,x,y:-d+.55,z,cool:0});n++;}}
+ /* Thermal Field: copper + quartz near vents */
+ {let n=0,t=0;while(n<24&&t++<3000){const a=rnd(0,TAU),rr=rnd(8,120),x=THERM.x+Math.cos(a)*rr,z=THERM.z+Math.sin(a)*rr,d=depthAt(x,z);
+   if(d<12||d>80)continue;const k=Math.random()<.6?'copper':'quartz',[col,geo,em]=NK[k];
+   const m=new T.Mesh(geo,em?new T.MeshBasicMaterial({color:col}):new T.MeshPhongMaterial({color:col,shininess:35}));
+   m.position.set(x,-d+.55,z);m.rotation.set(rnd(0,3),rnd(0,3),0);m.visible=false;scene.add(m);nodes.push({k,m,x,y:-d+.55,z,cool:0});n++;}}
 
 /* island resources: quartz, copper and scrap you can gather on land */
 LANDS.forEach(isl=>{['quartz','quartz','quartz','quartz','copper','copper','scrap','scrap','scrap'].forEach(k=>{
@@ -693,19 +711,56 @@ const onIslandCore=(x,z)=>{
   const s=rnd(5,11),m=new T.Mesh(ibG,ibM);m.position.set(x,s*.22,z);m.scale.set(s,s*rnd(.55,.95),s*rnd(.8,1.25));m.rotation.set(rnd(-.25,.25),rnd(0,3),rnd(-.25,.25));scene.add(m);i++;}
 }
 
-/* fauna – leaner counts for performance */
-const FISH_PER=5,SCHOOL_N=28,JELLY_N=32;
+/* fauna – biome-tinted schools, jellies and weeds */
+const FISH_PER=5,SCHOOL_N=32,JELLY_N=36;
 const dm=new T.Object3D(),FG=new T.ConeGeometry(.15,.75,5).rotateX(Math.PI/2),fish=new T.InstancedMesh(FG,new T.MeshPhongMaterial({color:0xffffff,shininess:40}),SCHOOL_N*FISH_PER),schools=[];
-for(let i=0;i<SCHOOL_N;i++){let x,z,d,t=0;do{x=rnd(-520,520);z=rnd(-520,520);d=depthAt(x,z);}while(d<12&&t++<50);schools.push({x,z,y:-rnd(4,Math.max(5,Math.min(d-3,80))),a:rnd(0,TAU),sp:rnd(.4,.95),r:rnd(2.6,5.2),tx:x,tz:z});}
-{const c=new T.Color();for(let i=0;i<fish.count;i++){c.setHSL(.48+Math.random()*.1,.55,.68+Math.random()*.22);fish.setColorAt(i,c);}}scene.add(fish);
+const bioOf=(x,z)=>{const td=Math.hypot(x-TRENCH.x,z-TRENCH.z),th=Math.hypot(x-THERM.x,z-THERM.z),gd=Math.hypot(x-GLC.x,z-GLC.z);
+  if(td<160)return 'trench';if(th<130)return 'therm';if(gd<180)return 'glacier';return 'open';};
+for(let i=0;i<SCHOOL_N;i++){let x,z,d,t=0,bio='open';
+  /* bias a third of schools into the named biomes */
+  if(i<6){do{const a=rnd(0,TAU),rr=rnd(20,140);x=TRENCH.x+Math.cos(a)*rr;z=TRENCH.z+Math.sin(a)*rr;d=depthAt(x,z);}while(d<30&&t++<40);bio='trench';}
+  else if(i<12){do{const a=rnd(0,TAU),rr=rnd(15,110);x=THERM.x+Math.cos(a)*rr;z=THERM.z+Math.sin(a)*rr;d=depthAt(x,z);}while(d<12&&t++<40);bio='therm';}
+  else if(i<16){do{const a=rnd(0,TAU),rr=rnd(50,170);x=GLC.x+Math.cos(a)*rr;z=GLC.z+Math.sin(a)*rr;d=depthAt(x,z);}while((d<15||elevation(x,z)>-5)&&t++<40);bio='glacier';}
+  else{do{x=rnd(-520,520);z=rnd(-520,520);d=depthAt(x,z);}while(d<12&&t++<50);bio=bioOf(x,z);}
+  schools.push({x,z,y:-rnd(4,Math.max(5,Math.min(d-3,bio==='trench'?110:80))),a:rnd(0,TAU),sp:rnd(.4,.95),r:rnd(2.6,5.2),tx:x,tz:z,bio});}
+{const c=new T.Color();for(let i=0;i<fish.count;i++){const bio=schools[i/FISH_PER|0].bio;
+  if(bio==='trench')c.setHSL(.58+Math.random()*.06,.7,.28+Math.random()*.18); /* deep indigo */
+  else if(bio==='therm')c.setHSL(.08+Math.random()*.08,.75,.55+Math.random()*.2); /* copper-amber */
+  else if(bio==='glacier')c.setHSL(.52+Math.random()*.08,.45,.75+Math.random()*.15); /* pale ice-blue */
+  else c.setHSL(.48+Math.random()*.1,.55,.68+Math.random()*.22);
+  fish.setColorAt(i,c);}fish.instanceColor.needsUpdate=true;}scene.add(fish);
 
 const jelly=new T.InstancedMesh(new T.SphereGeometry(1.05,8,6,0,TAU,0,Math.PI/2),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.72,depthWrite:false}),JELLY_N),jl=[];
-for(let i=0;i<JELLY_N;i++){const x=rnd(-520,520),z=rnd(-520,520),d=depthAt(x,z);jl.push({x,z,y:-rnd(6,Math.max(7,d-4)),s:rnd(.75,1.9),ph:rnd(0,6)});const c=new T.Color().setHSL(rnd(.42,.82),.92,.62);jelly.setColorAt(i,c);}scene.add(jelly);
+for(let i=0;i<JELLY_N;i++){let x,z,d,bio='open';
+  if(i<8){const a=rnd(0,TAU),rr=rnd(20,140);x=TRENCH.x+Math.cos(a)*rr;z=TRENCH.z+Math.sin(a)*rr;d=depthAt(x,z);bio='trench';}
+  else if(i<16){const a=rnd(0,TAU),rr=rnd(15,110);x=THERM.x+Math.cos(a)*rr;z=THERM.z+Math.sin(a)*rr;d=depthAt(x,z);bio='therm';}
+  else{x=rnd(-520,520);z=rnd(-520,520);d=depthAt(x,z);bio=bioOf(x,z);}
+  jl.push({x,z,y:-rnd(6,Math.max(7,d-4)),s:rnd(.75,1.9),ph:rnd(0,6),bio});
+  const c=new T.Color();
+  if(bio==='trench')c.setHSL(.72+Math.random()*.08,.9,.45); /* violet */
+  else if(bio==='therm')c.setHSL(.05+Math.random()*.06,.95,.55); /* ember */
+  else if(bio==='glacier')c.setHSL(.5,.7,.8);
+  else c.setHSL(rnd(.42,.82),.92,.62);
+  jelly.setColorAt(i,c);}jelly.instanceColor.needsUpdate=true;scene.add(jelly);
 
-const weeds=[];{const st=new T.InstancedMesh(new T.CylinderGeometry(.055,.11,1,5).translate(0,.5,0),new T.MeshBasicMaterial({color:0x42dfc0}),80),tip=new T.InstancedMesh(new T.SphereGeometry(.24,6,4),new T.MeshBasicMaterial({color:0xa8fff2}),80);let n=0;
- for(let c=0;c<22;c++){const cx=rnd(-360,360),cz=rnd(-360,360),d0=depthAt(cx,cz);if(d0<10||d0>120)continue;weeds.push({x:cx,y:-d0+1.6,z:cz});
-  for(let k=0;k<4;k++){const x=cx+rnd(-2.2,2.2),z=cz+rnd(-2.2,2.2),h=rnd(2.2,5.5);dm.position.set(x,-depthAt(x,z),z);dm.scale.set(1,h,1);dm.updateMatrix();st.setMatrixAt(n,dm.matrix);dm.position.y+=h;dm.scale.set(1,1,1);dm.updateMatrix();tip.setMatrixAt(n,dm.matrix);n++;}}
- st.count=tip.count=n;scene.add(st,tip);dm.scale.set(1,1,1);}
+/* biome weeds: frostweed (open), blacktube (trench), heatkelp (therm), iceplume (glacier) */
+const weeds=[];
+{const stOpen=new T.InstancedMesh(new T.CylinderGeometry(.055,.11,1,5).translate(0,.5,0),new T.MeshBasicMaterial({color:0x42dfc0}),48);
+ const tipOpen=new T.InstancedMesh(new T.SphereGeometry(.24,6,4),new T.MeshBasicMaterial({color:0xa8fff2}),48);
+ const stTr=new T.InstancedMesh(new T.CylinderGeometry(.04,.09,1,5).translate(0,.5,0),new T.MeshBasicMaterial({color:0x1a2840}),40);
+ const tipTr=new T.InstancedMesh(new T.SphereGeometry(.18,6,4),new T.MeshBasicMaterial({color:0x6a40a8}),40);
+ const stTh=new T.InstancedMesh(new T.CylinderGeometry(.06,.12,1,5).translate(0,.5,0),new T.MeshBasicMaterial({color:0xc06028}),40);
+ const tipTh=new T.InstancedMesh(new T.SphereGeometry(.22,6,4),new T.MeshBasicMaterial({color:0xff9040}),40);
+ const stGl=new T.InstancedMesh(new T.CylinderGeometry(.05,.1,1,5).translate(0,.5,0),new T.MeshBasicMaterial({color:0x90d8e8}),36);
+ const tipGl=new T.InstancedMesh(new T.SphereGeometry(.2,6,4),new T.MeshBasicMaterial({color:0xe0f8ff}),36);
+ let nO=0,nT=0,nH=0,nG=0;
+ const plant=(st,tip,nRef,maxN,cx,cz)=>{if(nRef.v>=maxN)return;for(let k=0;k<3;k++){if(nRef.v>=maxN)break;const x=cx+rnd(-2.2,2.2),z=cz+rnd(-2.2,2.2),h=rnd(2.0,5.8);dm.position.set(x,-depthAt(x,z),z);dm.scale.set(1,h,1);dm.updateMatrix();st.setMatrixAt(nRef.v,dm.matrix);dm.position.y+=h;dm.scale.set(1,1,1);dm.updateMatrix();tip.setMatrixAt(nRef.v,dm.matrix);nRef.v++;}};
+ for(let c=0;c<14;c++){const cx=rnd(-360,360),cz=rnd(-360,360),d0=depthAt(cx,cz);if(d0<10||d0>100)continue;weeds.push({x:cx,y:-d0+1.6,z:cz});const r={v:nO};plant(stOpen,tipOpen,r,48,cx,cz);nO=r.v;}
+ for(let c=0;c<10;c++){const a=rnd(0,TAU),rr=rnd(25,145),cx=TRENCH.x+Math.cos(a)*rr,cz=TRENCH.z+Math.sin(a)*rr,d0=depthAt(cx,cz);if(d0<40||d0>180)continue;weeds.push({x:cx,y:-d0+1.6,z:cz});const r={v:nT};plant(stTr,tipTr,r,40,cx,cz);nT=r.v;}
+ for(let c=0;c<10;c++){const a=rnd(0,TAU),rr=rnd(15,115),cx=THERM.x+Math.cos(a)*rr,cz=THERM.z+Math.sin(a)*rr,d0=depthAt(cx,cz);if(d0<10||d0>70)continue;weeds.push({x:cx,y:-d0+1.6,z:cz});const r={v:nH};plant(stTh,tipTh,r,40,cx,cz);nH=r.v;}
+ for(let c=0;c<8;c++){const a=rnd(0,TAU),rr=rnd(55,165),cx=GLC.x+Math.cos(a)*rr,cz=GLC.z+Math.sin(a)*rr,d0=depthAt(cx,cz);if(d0<12||d0>70||elevation(cx,cz)>-4)continue;weeds.push({x:cx,y:-d0+1.6,z:cz});const r={v:nG};plant(stGl,tipGl,r,36,cx,cz);nG=r.v;}
+ stOpen.count=tipOpen.count=nO;stTr.count=tipTr.count=nT;stTh.count=tipTh.count=nH;stGl.count=tipGl.count=nG;
+ scene.add(stOpen,tipOpen,stTr,tipTr,stTh,tipTh,stGl,tipGl);dm.scale.set(1,1,1);}
 
 const biters=[];for(let i=0;i<4;i++){let x,z,d,t=0;do{x=rnd(-320,320);z=rnd(-320,320);d=depthAt(x,z);}while((d<35||d>120||Math.hypot(x-BASE.x,z-BASE.z)<42)&&t++<250);
  const g=new T.Group(),b=new T.Mesh(new T.SphereGeometry(1.05,8,6),new T.MeshPhongMaterial({color:0x3a5470,shininess:20}));b.scale.set(.92,.72,2.55);g.add(b);
@@ -829,6 +884,7 @@ function startPlay(fromSave){
 }
 const RECIPES=[
  {id:'flare',n:'Flares ×3',d:'Scares predators for a while.',in:{scrap:1,quartz:1},fn:()=>inv.flare+=3},
+ {id:'charges',n:'Demolition Charges',d:'Structural charges. Needed to breach the Drill Core or collapse the Relic cage.',in:{scrap:4,titanium:2,quartz:2},fn:()=>{inv.charges=(inv.charges|0)+1;toast('Demolition charge crafted','a');}},
  {id:'warm',n:'Cold-Weather Suit',d:'Cuts heat loss by 70%.',in:{scrap:6,quartz:4,copper:2},g:'warm'},
  {id:'tank',n:'High-Capacity Tank',d:'Air 75 s → 150 s.',in:{scrap:5,copper:3,quartz:2},g:'tank'},
  {id:'suit',n:'Pressure Suit Mk II',d:'Rated to 130 m.',in:{titanium:6,copper:4,quartz:3},g:'suit'},
