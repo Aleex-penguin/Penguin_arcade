@@ -35,6 +35,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #comm.on{opacity:1}#comm .n{font:400 11px var(--mono);letter-spacing:.2em;color:var(--line)}
 #ctx{font-size:15px;line-height:1.3}
 #toasts{position:absolute;left:50%;top:14px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
+/* minimap */
+#minimap{position:absolute;right:14px;bottom:86px;width:168px;height:168px;padding:0;overflow:hidden;pointer-events:none;box-shadow:0 6px 20px rgba(0,0,0,.4);border:1px solid rgba(127,227,255,.35)}
+#minimap canvas{display:block;width:100%;height:100%;background:rgba(2,12,20,.92)}
+#minimap .mm-label{position:absolute;font:600 8px var(--mono);letter-spacing:.04em;color:var(--line);text-shadow:0 0 4px #000,0 1px 2px #000;white-space:nowrap;transform:translate(-50%,-120%);pointer-events:none;max-width:90px;overflow:hidden;text-overflow:ellipsis}
+#minimap .mm-label.bio{color:var(--amber)}
+#minimap .mm-label.poi{color:#e6f7ff}
+#minimap .mm-tag{position:absolute;left:6px;top:4px;font:400 9px var(--mono);letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+@media (max-width:640px){#minimap{width:120px;height:120px;bottom:78px;right:10px}}
 .toast{padding:6px 16px;font-size:15px;animation:tin .25s,tout .4s 2.6s forwards;box-shadow:0 4px 16px rgba(0,0,0,.35)}.toast.w{color:var(--warn)}.toast.a{color:var(--amber)}
 @keyframes tin{from{opacity:0;transform:translateY(-10px)}}@keyframes tout{to{opacity:0}}
 .scr{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:safe center;flex-direction:column;text-align:center;padding:20px;background:rgba(1,8,14,.78);backdrop-filter:blur(6px);overflow-y:auto;touch-action:pan-y}
@@ -75,6 +83,7 @@ h1 span{display:block;color:var(--line);font-weight:700;font-size:.34em;letter-s
  <div id="stats"><div class="tag">Depth</div><div id="depth">000<small>m</small></div><div class="tag" id="zone" style="margin-top:2px"></div>
   <div class="bar" id="bo"><span>O2</span><i><b></b></i></div><div class="bar" id="bh"><span>HEALTH</span><i><b></b></i></div><div class="bar" id="bw"><span>BODY HEAT</span><i><b></b></i></div><div class="tag" id="suit" style="margin-top:6px"></div></div>
  <div id="obj" class="plate"><div class="t"></div><div class="d"></div><div class="m"><span id="arrow">▲</span><span id="dist"></span></div></div>
+ <div id="minimap" class="plate"><span class="mm-tag">Map</span><canvas id="mm" width="168" height="168"></canvas></div>
  <div id="comm" class="plate"><div class="n">MARA</div><div id="ctx"></div></div>
  <div id="toasts"></div>
 </div>
@@ -1161,6 +1170,92 @@ function resize(){renderer.setSize(innerWidth,innerHeight,false);cam.aspect=inne
 const C_SURF=new T.Color(0xb0d0e4),C_SEA=new T.Color(0x0a3a50),C_DEEP=new T.Color(0x01050a),C_IN=new T.Color(0x0c1a26),_c=new T.Color();
 let time=0,last=performance.now(),hudT=0,qT=0,curNode=null,curInter=null,warnT=0,bubbleIdx=0,frameN=0;
 function bar(id,v,low){const e=$(id);e.firstElementChild.nextElementSibling.firstElementChild.style.width=clamp(v,0,1)*100+'%';e.classList.toggle('low',low);}
+
+/* ===== MINIMAP — shows player + logged POIs / biomes ===== */
+const MM_W=168,MM_R=520; /* world half-extent mapped onto the canvas */
+const mmCanvas=$('#mm'),mmWrap=$('#minimap'),mmCtx=mmCanvas?mmCanvas.getContext('2d'):null;
+const MM_BIOMES=[
+  {flag:'trenchSeen',x:TRENCH.x,z:TRENCH.z,name:'Abyssal Trench',col:'#4a80a8'},
+  {flag:'thermSeen',x:THERM.x,z:THERM.z,name:'Thermal Field',col:'#c87840'},
+  {flag:'eelSeen',x:EEL.x,z:EEL.z,name:'Silver Shelf',col:'#c0d0e0'},
+  {flag:'nxSeen',x:NXC.x,z:NXC.z,name:'Nexus Island',col:'#7fe3ff'},
+  {flag:'nx2Seen',x:NX2.x,z:NX2.z,name:'Nexus Spur',col:'#6ab0d0'},
+  {flag:'glSeen',x:GLST.x,z:GLST.z,name:'Borealis Glacier',col:'#a8e0f0'},
+  {flag:'gl2Seen',x:GL2.x,z:GL2.z,name:'Borealis Ridge',col:'#90c8e0'}
+];
+const MM_FIXED=[
+  {id:'spawn',x:SPAWN.x,z:SPAWN.z,name:'Drop Pod',always:1,col:'#ff7a2a'},
+  {id:'base',x:BASE.x,z:BASE.z,name:'Station Nivalis',flag:null,near:()=>nearBase()||flags.site_habA||qi>=2,col:'#ff5a48'},
+  {id:'relic',x:RELIC.x,z:RELIC.z,name:'Frozen Relic',flag:'final',col:'#9affff'},
+  {id:'eelst',x:EELST.x,z:EELST.z,name:'Silver Station',flag:'eelStSeen',col:'#7fe3ff'},
+  {id:'eelpod',x:EELPOD.x,z:EELPOD.z,name:'Torn Lifepod',flag:'eelPodSeen',col:'#ff9a40'}
+];
+function mmWorldTo(x,z){
+  const s=MM_W/(MM_R*2);
+  return {u:(x+MM_R)*s,v:(z+MM_R)*s};
+}
+function updateMinimap(){
+  if(!mmCtx||!mmWrap||(state!=='play'&&state!=='menu'))return;
+  const ctx=mmCtx,W=MM_W;
+  ctx.clearRect(0,0,W,W);
+  /* ocean background */
+  ctx.fillStyle='#041018';ctx.fillRect(0,0,W,W);
+  /* soft grid */
+  ctx.strokeStyle='rgba(127,227,255,.08)';ctx.lineWidth=1;
+  for(let i=0;i<=8;i++){const p=i*(W/8);ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,W);ctx.stroke();ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(W,p);ctx.stroke();}
+  /* land masses (simple island blobs when nearby enough / always faint) */
+  ctx.fillStyle='rgba(90,110,120,.35)';
+  for(const isl of LANDS){
+    const p=mmWorldTo(isl.x,isl.z),r=(isl.r||40)*(W/(MM_R*2));
+    ctx.beginPath();ctx.arc(p.u,p.v,Math.max(3,r),0,Math.PI*2);ctx.fill();
+  }
+  /* logged biomes as soft rings */
+  for(const b of MM_BIOMES){
+    if(!flags[b.flag])continue;
+    const p=mmWorldTo(b.x,b.z);
+    ctx.strokeStyle=b.col;ctx.globalAlpha=.45;ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(p.u,p.v,10,0,Math.PI*2);ctx.stroke();
+    ctx.globalAlpha=1;ctx.fillStyle=b.col;
+    ctx.beginPath();ctx.arc(p.u,p.v,2.5,0,Math.PI*2);ctx.fill();
+  }
+  /* fixed POIs when known */
+  for(const m of MM_FIXED){
+    const known=m.always||(m.flag&&flags[m.flag])||(m.near&&m.near());
+    if(!known)continue;
+    const p=mmWorldTo(m.x,m.z);
+    ctx.fillStyle=m.col;ctx.beginPath();ctx.arc(p.u,p.v,3,0,Math.PI*2);ctx.fill();
+  }
+  /* logged community sites */
+  for(const s of SITES){
+    if(!s.visited)continue;
+    const p=mmWorldTo(s.x,s.z);
+    ctx.fillStyle='#e6f7ff';ctx.beginPath();ctx.arc(p.u,p.v,2.5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(127,227,255,.6)';ctx.lineWidth=1;ctx.stroke();
+  }
+  /* player arrow */
+  const pp=mmWorldTo(P.pos.x,P.pos.z);
+  ctx.save();ctx.translate(pp.u,pp.v);ctx.rotate(P.yaw);
+  ctx.fillStyle='#ffc15a';ctx.beginPath();ctx.moveTo(0,-6);ctx.lineTo(4,5);ctx.lineTo(0,3);ctx.lineTo(-4,5);ctx.closePath();ctx.fill();
+  ctx.restore();
+  /* range ring around player */
+  ctx.strokeStyle='rgba(255,193,90,.25)';ctx.lineWidth=1;
+  ctx.beginPath();ctx.arc(pp.u,pp.v,14,0,Math.PI*2);ctx.stroke();
+
+  /* HTML labels for logged names */
+  const old=mmWrap.querySelectorAll('.mm-label');for(const el of old)el.remove();
+  const addLabel=(x,z,text,cls)=>{
+    const p=mmWorldTo(x,z);
+    if(p.u<4||p.u>W-4||p.v<8||p.v>W-4)return;
+    const el=document.createElement('div');el.className='mm-label '+(cls||'poi');
+    el.textContent=text;el.style.left=p.u+'px';el.style.top=p.v+'px';mmWrap.appendChild(el);
+  };
+  for(const b of MM_BIOMES){if(flags[b.flag])addLabel(b.x,b.z,b.name,'bio');}
+  for(const m of MM_FIXED){
+    const known=m.always||(m.flag&&flags[m.flag])||(m.near&&m.near());
+    if(known)addLabel(m.x,m.z,m.name,'poi');
+  }
+  for(const s of SITES){if(s.visited)addLabel(s.x,s.z,s.name,'poi');}
+}
 function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-last)/1000);last=now;if(!(dt>=0))dt=.016;time+=dt;frameN++;
  const play=state==='play';
  if(state==='title'){const a=time*.06;cam.position.set(BASE.x+Math.cos(a)*32,-13,BASE.z+Math.sin(a)*32);cam.lookAt(BASE.x,BY+4,BASE.z);cd.set(0,0,-1);}
@@ -1325,7 +1420,9 @@ function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-la
     $('#zone').textContent=(window.hab&&window.hab.dry)?(window.__nxZone&&window.__nxZone()||'HABITAT · PRESSURIZED'):(window.__glCave&&window.__glCave(P.pos))?('ICE CAVE · '+window.__glCave(P.pos).name.toUpperCase()):nearBase()?'STATION NIVALIS':ns?(ns.name+(ns.visited?' · LOGGED':' · UNLOGGED').toUpperCase()):above?(islName(P.pos.x,P.pos.z)+(blizz()>.35?' · BLIZZARD · -31°C':' · -18°C')):P.under?'UNDER THE ICE':dep>85?'SORROW BASIN':'ARCTIC SHELF';}
   const mk=objMark();if(mk){const dx=mk.x-P.pos.x,dz=mk.z-P.pos.z;$('#arrow').style.transform='rotate('+(Math.atan2(dx,-dz)+P.yaw)+'rad)';$('#dist').textContent=Math.round(Math.hypot(dx,dz))+' m';}else{$('#dist').textContent='';}
   const pr=curInter?curInter.l:curNode?'Collect '+NAMES[curNode.k]:'';promptEl.innerHTML=pr?'<b>E</b>'+pr:'';promptEl.classList.toggle('on',!!pr);
-  $('#cross').classList.toggle('hot',!!pr||scanT>0);const sc=$('#scan');sc.style.opacity=scanT>0?1:0;sc.style.borderTopColor=sc.style.borderRightColor='#ffc15a';sc.style.transform='rotate('+scanT*360+'deg)';}}
+  $('#cross').classList.toggle('hot',!!pr||scanT>0);const sc=$('#scan');sc.style.opacity=scanT>0?1:0;sc.style.borderTopColor=sc.style.borderRightColor='#ffc15a';sc.style.transform='rotate('+scanT*360+'deg)';
+  if((frameN&3)===0)updateMinimap();}
+ }
 }catch(err){if(!window.__frameErr){window.__frameErr=1;console.error('frame',err);try{toast('Engine hitch: '+(err&&err.message?err.message:err),'w');}catch(e){}}}
 }
 
@@ -2723,7 +2820,7 @@ try{(function toolsAndMap(){
     };
   };
 
-  // startPlay already shows hotbar; no minimap
+  // startPlay already shows hotbar + minimap
 })();}catch(err){console.error('toolsAndMap',err);}
 
 requestAnimationFrame(frame);
