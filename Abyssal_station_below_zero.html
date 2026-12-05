@@ -62,10 +62,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #pda .eq-slot.s{left:50%;bottom:0;transform:translate(-50%,0)}
 #pda .eq-slot.sw{left:8%;bottom:14%}
 #pda .eq-slot.nw{left:8%;top:14%}
-#pda .pda-map-wrap{position:relative;width:100%;height:min(400px,58vh);background:#041018;border:1px solid rgba(80,170,230,.3);border-radius:8px;overflow:hidden}
+#pda .pda-map-wrap{position:relative;width:100%;flex:1;min-height:0;background:#041018;border:1px solid rgba(80,170,230,.3);border-radius:8px;overflow:hidden}
 #pda .pda-map-wrap canvas{width:100%;height:100%;display:block}
 #pda .pda-map-wrap .mm-label{position:absolute;font:600 9px var(--mono);color:#e6f7ff;text-shadow:0 0 4px #000;transform:translate(-50%,-120%);white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
 #pda .pda-map-wrap .mm-label.bio{color:var(--amber)}
+#pda .pda-body.map-mode{display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px}
 #pda .pda-list{display:flex;flex-direction:column;gap:8px}
 #pda .pda-entry{padding:10px 12px;background:rgba(15,50,80,.4);border:1px solid rgba(80,170,230,.25);border-radius:6px}
 #pda .pda-entry h4{margin:0 0 4px;font:700 13px var(--ui);color:#7fe3ff;letter-spacing:.06em}
@@ -74,9 +75,6 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #pda .pda-entry.locked h4{color:var(--dim)}
 #pda .pda-close{position:absolute;top:10px;left:14px;background:transparent;border:1px solid rgba(100,200,255,.4);color:#9fd8ff;border-radius:6px;padding:4px 12px;cursor:pointer;font:700 11px var(--ui);letter-spacing:.1em;z-index:2}
 #pda .pda-close:hover{border-color:#ffc15a;color:#ffc15a}
-#pda .pda-map-wrap{cursor:grab;touch-action:none}
-#pda .pda-map-wrap.dragging{cursor:grabbing}
-#pda .pda-map-hint{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font:400 10px var(--mono);color:rgba(143,178,192,.7);pointer-events:none;z-index:1}
 .toast{padding:6px 16px;font-size:15px;animation:tin .25s,tout .4s 2.6s forwards;box-shadow:0 4px 16px rgba(0,0,0,.35)}.toast.w{color:var(--warn)}.toast.a{color:var(--amber)}
 @keyframes tin{from{opacity:0;transform:translateY(-10px)}}@keyframes tout{to{opacity:0}}
 .scr{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:safe center;flex-direction:column;text-align:center;padding:20px;background:rgba(1,8,14,.78);backdrop-filter:blur(6px);overflow-y:auto;touch-action:pan-y}
@@ -1341,6 +1339,7 @@ function closePDA(){
 }
 function renderPDA(){
   const body=$('#pdaBody');if(!body)return;
+  body.classList.remove('map-mode');
   document.querySelectorAll('#pda .pda-tab').forEach(t=>t.classList.toggle('on',t.dataset.tab===pdaTab));
   if(pdaTab==='inv'){
     const keys=Object.keys(inv).filter(k=>(inv[k]|0)>0||['scrap','copper','quartz','titanium','flare'].includes(k));
@@ -1356,12 +1355,19 @@ function renderPDA(){
     });
     body.innerHTML='<div class="pda-head"><h3>Inventory</h3><h3>Equipped</h3></div><div class="pda-inv"><div class="pda-grid">'+cells.join('')+'</div><div class="pda-equip"><div class="pda-equip-ring">'+eq+'</div></div></div>';
   }else if(pdaTab==='map'){
-    /* center view on player when opening map */
-    mapView.ox=P.pos.x;mapView.oz=P.pos.z;
-    if(!mapView.scale)mapView.scale=1;
     const wpN=mapWaypoints.length;
-    body.innerHTML='<div class="pda-head"><h3>Map · Field Chart</h3><span style="font:400 11px var(--mono);color:var(--dim)">Explore to reveal · '+(wpN?wpN+' MARA marker'+(wpN>1?'s':'')+' · ':'')+'Drag / scroll to navigate</span></div><div class="pda-map-wrap" id="pdaMapWrap"><canvas id="pdaMap" width="900" height="460"></canvas></div>';
-    requestAnimationFrame(drawPDAMap);
+    body.classList.add('map-mode');
+    body.innerHTML='<div class="pda-head"><h3>Map · Field Chart</h3><span style="font:400 11px var(--mono);color:var(--dim)">Unexplored areas stay dark · travel to chart'+(wpN?' · '+wpN+' MARA marker'+(wpN>1?'s':''):'')+'</span></div><div class="pda-map-wrap" id="pdaMapWrap"><canvas id="pdaMap" width="800" height="380"></canvas></div>';
+    requestAnimationFrame(()=>{
+      const wrap=$('#pdaMapWrap'),c=$('#pdaMap');
+      if(wrap&&c){
+        const r=wrap.getBoundingClientRect();
+        const dpr=Math.min(window.devicePixelRatio||1,2);
+        c.width=Math.max(400,Math.floor(r.width*dpr));
+        c.height=Math.max(240,Math.floor(r.height*dpr));
+      }
+      drawPDAMap();
+    });
   }else if(pdaTab==='data'){
     let h='<div class="pda-head"><h3>Databank · Logged points of interest</h3></div><div class="pda-list">';
     const pois=[];
@@ -1382,38 +1388,25 @@ function renderPDA(){
 function drawPDAMap(){
   const c=$('#pdaMap'),wrap=$('#pdaMapWrap');if(!c||!wrap)return;
   const ctx=c.getContext('2d'),W=c.width,H=c.height;
-  const sc=mapView.scale||1;
-  const worldW=MM_R*2/sc, worldH=MM_R*2/sc;
-  const cx=mapView.ox||0, cz=mapView.oz||0;
-  const to=(x,z)=>({
-    u:((x-cx)+worldW/2)*(W/worldW),
-    v:((z-cz)+worldH/2)*(H/worldH)
-  });
-  /* unexplored void — deep navy like Subnautica */
+  /* fixed full-world mapping — no pan / zoom */
+  const to=(x,z)=>({u:(x+MM_R)*(W/(MM_R*2)),v:(z+MM_R)*(H/(MM_R*2))});
   ctx.fillStyle='#020c14';ctx.fillRect(0,0,W,H);
-  /* paint charted cells */
-  const cw=W/CHART_N*sc, ch=H/CHART_N*sc;
-  const baseI=((cx+MM_R)/CHART_CELL)|0, baseJ=((cz+MM_R)/CHART_CELL)|0;
+  const cw=W/CHART_N,ch=H/CHART_N;
   for(let j=0;j<CHART_N;j++)for(let i=0;i<CHART_N;i++){
     const t=chartData[j*CHART_N+i];if(!t)continue;
-    const wx=-MM_R+(i+.5)*CHART_CELL, wz=-MM_R+(j+.5)*CHART_CELL;
-    const p=to(wx,wz);
-    if(p.u<-cw||p.u>W+cw||p.v<-ch||p.v>H+ch)continue;
     const col=CHART_COL[t]||CHART_COL[1];
     ctx.fillStyle='rgb('+col[0]+','+col[1]+','+col[2]+')';
-    ctx.fillRect(p.u-cw*.5-.3,p.v-ch*.5-.3,cw+0.7,ch+0.7);
+    ctx.fillRect(i*cw-.2,j*ch-.2,cw+0.5,ch+0.5);
   }
-  /* subtle grid */
   ctx.strokeStyle='rgba(127,227,255,.05)';ctx.lineWidth=1;
-  for(let i=0;i<=10;i++){const p=i*(W/10);ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,H);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*(H/10));ctx.lineTo(W,i*(H/10));ctx.stroke();}
+  for(let i=0;i<=8;i++){const p=i*(W/8);ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,H);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*(H/8));ctx.lineTo(W,i*(H/8));ctx.stroke();}
   const chartedNear=(x,z)=>{const id=chartIdx(x,z);return id>=0&&chartData[id]>0;};
-  /* POIs */
   for(const m of MM_FIXED){
     if(!(m.always||(m.flag&&flags[m.flag])||(m.near&&m.near())))continue;
     if(!chartedNear(m.x,m.z)&&!m.always)continue;
     const p=to(m.x,m.z);
-    ctx.fillStyle=m.col;ctx.beginPath();ctx.arc(p.u,p.v,5.5,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=1.2;ctx.stroke();
+    ctx.fillStyle=m.col;ctx.beginPath();ctx.arc(p.u,p.v,5,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.5)';ctx.lineWidth=1;ctx.stroke();
   }
   for(const s of SITES){
     if(!s.visited||!chartedNear(s.x,s.z))continue;
@@ -1424,9 +1417,8 @@ function drawPDAMap(){
     if(!flags[b.flag]||!chartedNear(b.x,b.z))continue;
     const p=to(b.x,b.z);
     ctx.strokeStyle=b.col;ctx.globalAlpha=.5;ctx.lineWidth=2;
-    ctx.beginPath();ctx.arc(p.u,p.v,18,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
+    ctx.beginPath();ctx.arc(p.u,p.v,16,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
   }
-  /* MARA waypoints — always drawn (objectives) */
   for(const w of mapWaypoints){
     const p=to(w.x,w.z);
     ctx.save();
@@ -1436,7 +1428,6 @@ function drawPDAMap(){
     ctx.fillStyle=w.col||'#ffc15a';ctx.beginPath();ctx.arc(p.u,p.v,4,0,Math.PI*2);ctx.fill();
     ctx.restore();
   }
-  /* player beacon — Subnautica style white/cyan circle + heading */
   const pp=to(P.pos.x,P.pos.z);
   ctx.save();
   ctx.strokeStyle='rgba(180,240,255,.45)';ctx.lineWidth=2;
@@ -1448,7 +1439,6 @@ function drawPDAMap(){
   ctx.fillStyle='#ffc15a';
   ctx.beginPath();ctx.moveTo(0,-11);ctx.lineTo(5,6);ctx.lineTo(0,3);ctx.lineTo(-5,6);ctx.closePath();ctx.fill();
   ctx.restore();
-  /* HTML labels */
   const old=wrap.querySelectorAll('.mm-label');for(const el of old)el.remove();
   const add=(x,z,text,cls)=>{
     if(!chartedNear(x,z)&&text!=='Drop Pod')return;
@@ -1460,46 +1450,6 @@ function drawPDAMap(){
   for(const m of MM_FIXED){if(m.always||(m.flag&&flags[m.flag])||(m.near&&m.near()))add(m.x,m.z,m.name);}
   for(const s of SITES){if(s.visited)add(s.x,s.z,s.name);}
   for(const w of mapWaypoints)add(w.x,w.z,w.name,'bio');
-  /* interaction hint */
-  if(!wrap.querySelector('.pda-map-hint')){
-    const h=document.createElement('div');h.className='pda-map-hint';h.textContent='Drag to pan · Scroll to zoom · Explore to chart more';wrap.appendChild(h);
-  }
-  /* bind interactive controls once */
-  if(!wrap._mapBound){
-    wrap._mapBound=1;
-    let dragging=false,lx=0,ly=0;
-    const onDown=e=>{
-      dragging=true;wrap.classList.add('dragging');
-      const t=e.touches?e.touches[0]:e;
-      lx=t.clientX;ly=t.clientY;
-      e.preventDefault();
-    };
-    const onMove=e=>{
-      if(!dragging)return;
-      const t=e.touches?e.touches[0]:e;
-      const dx=t.clientX-lx,dy=t.clientY-ly;
-      lx=t.clientX;ly=t.clientY;
-      const worldPerPxX=(MM_R*2/sc)/W, worldPerPxZ=(MM_R*2/sc)/H;
-      mapView.ox-=dx*worldPerPxX;
-      mapView.oz-=dy*worldPerPxZ;
-      drawPDAMap();
-      e.preventDefault();
-    };
-    const onUp=()=>{dragging=false;wrap.classList.remove('dragging');};
-    wrap.addEventListener('mousedown',onDown);
-    wrap.addEventListener('touchstart',onDown,{passive:false});
-    addEventListener('mousemove',onMove);
-    addEventListener('touchmove',onMove,{passive:false});
-    addEventListener('mouseup',onUp);
-    addEventListener('touchend',onUp);
-    wrap.addEventListener('wheel',e=>{
-      e.preventDefault();
-      const delta=e.deltaY>0?0.88:1.14;
-      const ns=clamp(sc*delta,0.55,3.2);
-      mapView.scale=ns;
-      drawPDAMap();
-    },{passive:false});
-  }
 }
 try{
   $('#pdaClose').addEventListener('click',()=>{closePDA();if(typeof window.__selectSlot==='function')window.__selectSlot(0);});
