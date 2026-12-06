@@ -1548,8 +1548,11 @@ function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-la
  if((frameN&qCfg.waterMask)===0&&waterGeo.attributes.position){const wp=waterGeo.attributes.position;for(let i=0;i<wp.count;i+=(qCfg.waterMask?2:1)){const x=wp.getX(i),z=wp.getZ(i);wp.setY(i,Math.sin(time*.7+x*.015+z*.012)*.35+Math.sin(time*1.1+x*.028)*.18);}wp.needsUpdate=true;}
  if((frameN&qCfg.auroraMask)===0)auroras.forEach((a,i)=>{a.material.opacity=.42+.26*Math.sin(time*.35+i*1.8);a.scale.x=1+.12*Math.sin(time*.28+i);a.scale.y=1+.08*Math.sin(time*.4+i*1.3);});
 
- // surface snow
- snow.visible=!!qCfg.snow&&above&&!(window.__glCave&&window.__glCave(cam.position))&&!(window.hab&&window.hab.dry);if(snow.visible){for(let i=0;i<SN;i++){const o=i*3;snowP[o+1]-=dt*(1.25+(i%5)*.32);snowP[o]+=Math.sin(time+i)*dt*.32;if(snowP[o+1]<-2)snowP[o+1]=28;}snowG.attributes.position.needsUpdate=true;snow.position.copy(cam.position);}
+ // surface snow — never inside habitats, glacier interiors, or nexus rooms
+ {const indoor=!!(window.hab&&window.hab.dry)||!!(window.__glCave&&window.__glCave(cam.position))||!!(typeof nxDry==='function'&&nxDry(cam.position));
+ snow.visible=!!qCfg.snow&&above&&!indoor;
+ if(snow.visible){for(let i=0;i<SN;i++){const o=i*3;snowP[o+1]-=dt*(1.25+(i%5)*.32);snowP[o]+=Math.sin(time+i)*dt*.32;if(snowP[o+1]<0)snowP[o+1]=12;}snowG.attributes.position.needsUpdate=true;snow.position.copy(cam.position);}
+ else snow.visible=false;}
 
  // marine snow
  mow.visible=!!qCfg.mow&&cy<-.25&&!(window.hab&&window.hab.dry);
@@ -2798,18 +2801,33 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
   window.__mineDrill={bit,x:dx,z:dz};
  }
 
- /* long loop track through Mining Facility + side tunnels */
+ /* long loop track through Mining Facility then down into Deep Gallery and back up */
+ /* points are [x, y, z] — y is absolute world height */
+ const Y0=NXY+.08, Y1=NXY-6+.08, Y2=NXY-12+.08;
  const TRACK=[
-  [278,-338],[286,-338],[294,-338],[300,-338],[306,-338],[314,-338],[322,-338],
-  [322,-346],[322,-354],[322,-362],[322,-368],
-  [314,-368],[306,-368],[300,-368],[294,-368],[286,-368],[278,-368],
-  [278,-362],[278,-354],[278,-346],[278,-338]
+  /* upper gallery loop (east side) */
+  [300,Y0,-338],[314,Y0,-338],[322,Y0,-338],
+  [322,Y0,-346],[322,Y0,-354],[322,Y0,-362],[322,Y0,-368],
+  [314,Y0,-368],[306,Y0,-368],[300,Y0,-368],
+  /* west along upper, then dive into the ramp tunnel */
+  [286,Y0,-368],[278,Y0,-368],[278,Y0,-360],[278,Y0,-352],
+  [274,Y0,-352],[270,Y0-1.5,-352],[266,Y0-3,-352],[262,Y1,-352],
+  /* Deep Gallery circuit */
+  [258,Y1,-352],[254,Y1,-348],[252,Y1,-355],[252,Y1,-362],
+  [256,Y1,-365],[260,Y1,-368],
+  /* down toward Gold Vein */
+  [260,Y1-2,-372],[258,Y2,-376],[256,Y2,-380],[254,Y2,-384],
+  [252,Y2,-380],[254,Y2,-376],[258,Y2,-372],
+  /* climb back toward upper */
+  [260,Y1,-368],[262,Y1,-360],[266,Y0-3,-352],[270,Y0-1.5,-352],[274,Y0,-352],
+  [278,Y0,-346],[278,Y0,-338],[286,Y0,-338],[294,Y0,-338]
  ];
  function layRail(a,b){
-  const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1,mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,ang=Math.atan2(dx,dz);
-  const r=Bx(glG,.35,.08,L+.15,glM.rail,mx,NXY+.06,mz);r.rotation.y=ang;
-  const r2=Bx(glG,.35,.08,L+.15,glM.rail,mx,NXY+.06,mz);r2.rotation.y=ang;r2.position.x+=Math.cos(ang)*.45;r2.position.z+=Math.sin(ang)*.45;
-  for(let t=0;t<L;t+=1.4){const u=t/L;Bx(glG,.9,.06,.22,glM.wood,a[0]+dx*u,NXY+.03,a[1]+dz*u).rotation.y=ang;}
+  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],L=Math.hypot(dx,dz)||1,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,mz=(a[2]+b[2])/2,ang=Math.atan2(dx,dz);
+  const pitch=Math.atan2(dy,L);
+  const r=Bx(glG,.35,.08,L+.15,glM.rail,mx,my,mz);r.rotation.y=ang;r.rotation.x=pitch;
+  const r2=Bx(glG,.35,.08,L+.15,glM.rail,mx,my,mz);r2.rotation.y=ang;r2.rotation.x=pitch;r2.position.x+=Math.cos(ang)*.45;r2.position.z+=Math.sin(ang)*.45;
+  for(let t=0;t<L;t+=1.4){const u=t/L;Bx(glG,.9,.06,.22,glM.wood,a[0]+dx*u,a[1]+dy*u-.03,a[2]+dz*u).rotation.y=ang;}
  }
  for(let i=0;i<TRACK.length;i++)layRail(TRACK[i],TRACK[(i+1)%TRACK.length]);
 
@@ -2840,9 +2858,7 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
  [[255,-355],[268,-348],[260,-360],[252,-342]].forEach(q=>glNode('cobalt',q[0],q[1],NXY-6));
  /* terminal in deep gallery */
  {const yb=NXY-12;Bx(glG,.9,1.1,.55,nxM.dark,255,yb+.55,-378);nxBox(NXB,254.55,255.45,yb,yb+1.1,-378.3,-377.7);Bx(glG,.05,.42,.7,nxM.gn,255.3,yb+.95,-378);GLT.push({id:'mine5',x:255,y:yb,z:-378});}
- /* rails into deep gallery */
- layRail([278,-352],[270,-352]);layRail([270,-352],[262,-352]);layRail([262,-352],[258,-360]);
- layRail([258,-360],[258,-372]);layRail([258,-372],[258,-380]);
+ /* deep-gallery rails are part of the main TRACK loop above */
 
  /* minecarts on the main loop */
  const glCarts=[];
@@ -2910,12 +2926,11 @@ function glRead(t){const L=GLLORE[t.id],first=!flags['gl_'+t.id];flags['gl_'+t.i
  if(first){const lo=GLLOOT[t.id];if(lo)Object.keys(lo).forEach(k=>{inv[k]=(inv[k]|0)+lo[k];});
   const n=Object.keys(GLLORE).filter(k=>flags['gl_'+k]).length;toast('Borealis files '+n+'/'+Object.keys(GLLORE).length,'a');}
  saveDirty=true;saveGame(true);}
-function canOpenCore(){return !!(gear.suit3&&(inv.charges|0)>=1&&flags.gl_mine3&&!flags.coreOpen);}
+function canOpenCore(){return !!(gear.suit3&&(inv.charges|0)>=1&&!flags.coreOpen);}
 function openDrillCore(){
   if(flags.coreOpen){if(window.__openCorePath)window.__openCorePath();return;}
   if(!gear.suit3){toast('Need Pressure Suit Mk III','w');return;}
   if((inv.charges|0)<1){toast('Need Demolition Charges','w');return;}
-  if(!flags.gl_mine3){toast('Read the Drill Core Hatch log first','w');return;}
   flags.coreOpen=1;inv.charges=Math.max(0,(inv.charges|0)-1);
   if(window.__openCorePath)window.__openCorePath();
   /* visual breach: dark opening in the wall so the path is obvious */
@@ -2930,7 +2945,7 @@ window.__glUse=()=>{if(cine)return null;
   if(H&&Math.hypot(P.pos.x-H.x,P.pos.z-H.z)<4.5&&Math.abs(P.pos.y-H.y)<4){
     if(!flags.coreOpen){
       if(canOpenCore())return {l:'Breach Drill Core (uses 1 charge)',a:openDrillCore};
-      return {l:'Drill Core hatch (sealed — need Mk III + charges)',a:()=>toast(gear.suit3?((inv.charges|0)<1?'Need demolition charges':'Read the hatch terminal first'):'Need Pressure Suit Mk III','w')};
+      return {l:'Drill Core hatch (sealed — need Mk III + charges)',a:()=>toast(gear.suit3?((inv.charges|0)<1?'Need demolition charges':'Need Pressure Suit Mk III'):'Need Pressure Suit Mk III','w')};
     }
   }
   for(const t of GLT)if(Math.hypot(P.pos.x-t.x,P.pos.z-t.z)<2.8&&Math.abs(P.pos.y-t.y)<3.5)return {l:(flags['gl_'+t.id]?'Review ':'Read ')+GLLORE[t.id].t,a:()=>glRead(t)};
@@ -2959,15 +2974,16 @@ function glTick(dt){
  if(glBorer){const w=glBorer;for(let i=0;i<w.seg.length;i++){const ph=t*1.1-i*.5,a=t*.22-i*.13;w.seg[i].position.set(w.cx+Math.cos(a)*w.r,NXY+Math.sin(ph)*2.6+.2,w.cz+Math.sin(a)*w.r);}
   if(flags.coreOpen&&codex.borer&&!flags.coreScan&&Math.hypot(P.pos.x-w.cx,P.pos.z-w.cz)<18){flags.coreScan=1;toast('Deep Core scan complete','a');say('MARA: Borer path lines up with the pulse chamber. It is not nesting. It is keeping time.');saveDirty=true;}}
  const CR=window.__coreRoom;if(CR&&CR.active){const pulse=Math.sin(t*2.2)*.5+.5;CR.glow.visible=pulse>.2;CR.light.intensity=.8+pulse*2.2;}
- /* minecarts loop the upper track */
+ /* minecarts loop upper galleries and dive into the deep tunnels */
  const track=window.__glTrack,carts=window.__glCarts;
  if(track&&carts&&track.length>1){
   for(const c of carts){
    c.u=(c.u+c.spd*dt)%1;
    const n=track.length,f=c.u*n,i=f|0,t2=f-i,a=track[i%n],b=track[(i+1)%n];
-   const x=a[0]+(b[0]-a[0])*t2,z=a[1]+(b[1]-a[1])*t2;
-   c.m.position.set(x,NXY+.08,z);
-   c.m.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);
+   const x=a[0]+(b[0]-a[0])*t2,y=a[1]+(b[1]-a[1])*t2,z=a[2]+(b[2]-a[2])*t2;
+   c.m.position.set(x,y,z);
+   c.m.rotation.y=Math.atan2(b[0]-a[0],b[2]-a[2]);
+   c.m.rotation.x=-Math.atan2(b[1]-a[1],Math.hypot(b[0]-a[0],b[2]-a[2])||1)*.6;
   }
  }
  /* spin the industrial drill bit */
