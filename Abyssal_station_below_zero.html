@@ -1152,10 +1152,10 @@ const OB=[
  {t:'Breach the Core',x:'Equip Pressure Suit Mk III and Demolition Charges, then open the Drill Core hatch [E].',pos:GLMINE,ok:()=>!!flags.coreOpen,say:'MARA: The hatch is warm. With the Mk III suit and the demo charges we can force a controlled breach. Stand clear of the seal, place the charge, and open it.'},
  {t:'Deep Core',x:'Enter the Deep Core chamber and read the pulse log.',pos:{x:300,z:-392},ok:()=>!!flags.gl_core1,say:'MARA: The seal is open. Depth and pressure climb past the mine floor. Whatever kept the door for them is still down there — still counting.'},
  {t:'The Count',x:'Scan the Hollow Borer again in the Deep Core area and return to Station Nivalis with the data.',ok:()=>!!flags.coreScan,say:'MARA: The pulse matches the Borer’s movement under the ice. Log a final scan. Then surface — Dispatch will want this data. Whether we give it to them is another question.'},
- {t:'Living Archive',x:'Build a Pet Room in your habitat and house at least two penguins (or keep exploring the expanded map).',ok:()=>placed.some(q=>q.i===22)&&PETS.length>=2,say:'MARA: The map is larger than we charted. New ridges, a trench, a thermal field. While we decide what to do with the Core data, make the habitat livable. The penguins you caught deserve a proper room.'}];
+ {t:'Living Archive',x:'Build a Pet Room in your habitat and house at least two penguins (or keep exploring the expanded map).',ok:()=>{const pl=typeof placed!=='undefined'?placed:(window.placed||[]);return pl.some(q=>q.i===22)&&PETS.length>=2;},say:'MARA: The map is larger than we charted. New ridges, a trench, a thermal field. While we decide what to do with the Core data, make the habitat livable. The penguins you caught deserve a proper room.'}];
 let qi=0,qStart=-1;
 function questTick(){const o=OB[qi];if(!o){return;}if(qStart!==qi){qStart=qi;if(o.say)say(o.say);const e=$('#obj');e.querySelector('.t').textContent='Directive '+String(qi+1).padStart(2,'0')+' · '+o.t;e.querySelector('.d').textContent=o.x;}
- if(o.ok()){toast('Directive complete: '+o.t,'a');blip(880,.4);qi++;saveDirty=true;saveGame(true);}}
+ try{if(o.ok()){toast('Directive complete: '+o.t,'a');blip(880,.4);qi++;saveDirty=true;saveGame(true);}}catch(e){/* don't abort the frame for a bad directive check */}}
 function objMark(){const o=OB[qi];if(!o)return null;if(o.mark){const n=o.mark();if(n)return n;}return o.pos?{x:o.pos.x,z:o.pos.z}:null;}
 
 /* menu */
@@ -1451,6 +1451,8 @@ try{
   $('#pda').addEventListener('click',e=>{if(e.target.id==='pda'){closePDA();if(typeof window.__selectSlot==='function')window.__selectSlot(0);}});
 }catch(e){}
 function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-last)/1000);last=now;if(!(dt>=0))dt=.016;time+=dt;frameN++;
+ /* kill outdoor snow immediately if camera is indoors — runs before anything that can throw */
+ try{if(snow&&window.__isIndoors&&window.__isIndoors(cam.position)){snow.visible=false;if(snow.material)snow.material.opacity=0;}}catch(e){}
  const play=state==='play';
  if(play)chartTick();
  if(state==='title'){const a=time*.06;cam.position.set(BASE.x+Math.cos(a)*32,-13,BASE.z+Math.sin(a)*32);cam.lookAt(BASE.x,BY+4,BASE.z);cd.set(0,0,-1);}
@@ -1999,6 +2001,7 @@ const INTERIOR_IDX={19:'fab',20:'locker'};
 const isInterior=i=>!!INTERIOR_IDX[i];
 let building=false,sel=0,rot=0,free=false,ghost=null,ghostOK=false,sig='';
 const placed=[],hatches=[],hmap=new Map(),vj=[],vjp=[],fills=[];
+window.placed=placed;
 const G=2.5, sn=v=>Math.round(v/G)*G;
 const gm=new T.MeshBasicMaterial({color:0x6ff0c0,transparent:true,opacity:.4,depthWrite:false,side:T.DoubleSide});
 const make=i=>{const g=new T.Group(),C=[];g.userData.cov={};g.userData.C=C;D[i][4](g,C);return g};
@@ -2713,8 +2716,8 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
 {const M=nxM;
  /* --- Borealis Research Station (enterable, pressurised) --- */
  const i0=NXI.length,H=nxRoom({id:'sta',name:'Borealis Station',x:GLST.x,z:GLST.z,w:26,d:14,doors:'ns',roof:'caps'});
- /* solid exterior pad around station so outdoor approach is walkable */
- Bx(glG,40,.35,36,glM.snow||glM.rock2,GLST.x,NXY+.12,GLST.z);
+ /* solid exterior pad around station so outdoor approach is walkable (rock, not snow — avoids white bleed into interiors) */
+ Bx(glG,40,.35,36,glM.rock2,GLST.x,NXY+.12,GLST.z);
  nxBox(NXB,GLST.x-20,GLST.x+20,NXY,NXY+.55,GLST.z-18,GLST.z+18);
  nxTube(300,-265,300,-277);
  nxTube(300,-251,300,-246);
