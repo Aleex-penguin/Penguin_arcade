@@ -2801,33 +2801,50 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
   window.__mineDrill={bit,x:dx,z:dz};
  }
 
- /* long loop track through Mining Facility then down into Deep Gallery and back up */
+ /* long loop track: upper mine → Deep Gallery → Gold Vein underground → back up */
  /* points are [x, y, z] — y is absolute world height */
- const Y0=NXY+.08, Y1=NXY-6+.08, Y2=NXY-12+.08;
+ const Y0=NXY+.14, Y1=NXY-6+.14, Y2=NXY-12+.14;
  const TRACK=[
-  /* upper gallery loop (east side) */
-  [300,Y0,-338],[314,Y0,-338],[322,Y0,-338],
-  [322,Y0,-346],[322,Y0,-354],[322,Y0,-362],[322,Y0,-368],
-  [314,Y0,-368],[306,Y0,-368],[300,Y0,-368],
-  /* west along upper, then dive into the ramp tunnel */
-  [286,Y0,-368],[278,Y0,-368],[278,Y0,-360],[278,Y0,-352],
-  [274,Y0,-352],[270,Y0-1.5,-352],[266,Y0-3,-352],[262,Y1,-352],
+  /* upper gallery loop */
+  [300,Y0,-338],[310,Y0,-338],[320,Y0,-338],
+  [320,Y0,-348],[320,Y0,-358],[320,Y0,-368],
+  [310,Y0,-368],[300,Y0,-368],[290,Y0,-368],[280,Y0,-368],
+  [280,Y0,-358],[280,Y0,-348],[280,Y0,-340],
+  /* ramp mouth → descend into Deep Gallery */
+  [276,Y0,-350],[272,Y0-2,-350],[268,Y0-4,-350],[264,Y1,-350],
   /* Deep Gallery circuit */
-  [258,Y1,-352],[254,Y1,-348],[252,Y1,-355],[252,Y1,-362],
-  [256,Y1,-365],[260,Y1,-368],
-  /* down toward Gold Vein */
-  [260,Y1-2,-372],[258,Y2,-376],[256,Y2,-380],[254,Y2,-384],
-  [252,Y2,-380],[254,Y2,-376],[258,Y2,-372],
-  /* climb back toward upper */
-  [260,Y1,-368],[262,Y1,-360],[266,Y0-3,-352],[270,Y0-1.5,-352],[274,Y0,-352],
-  [278,Y0,-346],[278,Y0,-338],[286,Y0,-338],[294,Y0,-338]
+  [258,Y1,-348],[252,Y1,-348],[252,Y1,-356],[252,Y1,-364],
+  [258,Y1,-364],[264,Y1,-364],
+  /* descend into Gold Vein chamber */
+  [264,Y1-2,-370],[262,Y1-4,-374],[260,Y2,-378],
+  /* Gold Vein underground loop */
+  [256,Y2,-382],[252,Y2,-386],[250,Y2,-382],[250,Y2,-376],
+  [252,Y2,-372],[256,Y2,-370],[260,Y2,-372],[262,Y2,-376],
+  [260,Y2,-380],[256,Y2,-384],
+  /* climb back through Deep Gallery */
+  [258,Y2,-378],[260,Y1-4,-374],[262,Y1-2,-370],[264,Y1,-364],
+  [264,Y1,-356],[264,Y1,-350],
+  /* ramp up to upper mine */
+  [268,Y0-4,-350],[272,Y0-2,-350],[276,Y0,-350],
+  [280,Y0,-340],[290,Y0,-338]
  ];
+ /* brighter, thicker rails so tracks stay visible */
+ const railMat=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80,specular:0xd0e0f0});
+ const tieMat=new PH({color:0x6a4420,shininess:8});
  function layRail(a,b){
-  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],L=Math.hypot(dx,dz)||1,mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,mz=(a[2]+b[2])/2,ang=Math.atan2(dx,dz);
-  const pitch=Math.atan2(dy,L);
-  const r=Bx(glG,.35,.08,L+.15,glM.rail,mx,my,mz);r.rotation.y=ang;r.rotation.x=pitch;
-  const r2=Bx(glG,.35,.08,L+.15,glM.rail,mx,my,mz);r2.rotation.y=ang;r2.rotation.x=pitch;r2.position.x+=Math.cos(ang)*.45;r2.position.z+=Math.sin(ang)*.45;
-  for(let t=0;t<L;t+=1.4){const u=t/L;Bx(glG,.9,.06,.22,glM.wood,a[0]+dx*u,a[1]+dy*u-.03,a[2]+dz*u).rotation.y=ang;}
+  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+  const horiz=Math.hypot(dx,dz)||1,L=Math.hypot(dx,dy,dz)||1;
+  const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,mz=(a[2]+b[2])/2;
+  const yaw=Math.atan2(dx,dz),pitch=Math.atan2(-dy,horiz);
+  const g=new T.Group();g.position.set(mx,my,mz);g.rotation.order='YXZ';g.rotation.y=yaw;g.rotation.x=pitch;glG.add(g);
+  /* two parallel rails */
+  Bx(g,.22,.16,L+.25,railMat,-.45,0,0);
+  Bx(g,.22,.16,L+.25,railMat,.45,0,0);
+  /* wooden ties */
+  for(let t=0;t<L;t+=.85){
+   const u=t-L/2;
+   Bx(g,1.2,.12,.3,tieMat,0,-.1,u);
+  }
  }
  for(let i=0;i<TRACK.length;i++)layRail(TRACK[i],TRACK[(i+1)%TRACK.length]);
 
