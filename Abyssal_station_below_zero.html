@@ -1451,8 +1451,8 @@ try{
   $('#pda').addEventListener('click',e=>{if(e.target.id==='pda'){closePDA();if(typeof window.__selectSlot==='function')window.__selectSlot(0);}});
 }catch(e){}
 function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-last)/1000);last=now;if(!(dt>=0))dt=.016;time+=dt;frameN++;
- /* kill outdoor snow immediately if camera is indoors — runs before anything that can throw */
- try{if(snow&&window.__isIndoors&&window.__isIndoors(cam.position)){snow.visible=false;if(snow.material)snow.material.opacity=0;}}catch(e){}
+ /* kill outdoor snow immediately inside Borealis interiors — runs before anything that can throw */
+ try{if(snow&&((window.__noSnow&&window.__noSnow(cam.position))||(window.__isIndoors&&window.__isIndoors(cam.position))||(typeof inNoSnowBox==='function'&&inNoSnowBox(cam.position)))){snow.visible=false;if(snow.material){snow.material.opacity=0;snow.material.size=0;}}}catch(e){}
  const play=state==='play';
  if(play)chartTick();
  if(state==='title'){const a=time*.06;cam.position.set(BASE.x+Math.cos(a)*32,-13,BASE.z+Math.sin(a)*32);cam.lookAt(BASE.x,BY+4,BASE.z);cd.set(0,0,-1);}
@@ -1551,18 +1551,19 @@ function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-la
  if((frameN&qCfg.waterMask)===0&&waterGeo.attributes.position){const wp=waterGeo.attributes.position;for(let i=0;i<wp.count;i+=(qCfg.waterMask?2:1)){const x=wp.getX(i),z=wp.getZ(i);wp.setY(i,Math.sin(time*.7+x*.015+z*.012)*.35+Math.sin(time*1.1+x*.028)*.18);}wp.needsUpdate=true;}
  if((frameN&qCfg.auroraMask)===0)auroras.forEach((a,i)=>{a.material.opacity=.42+.26*Math.sin(time*.35+i*1.8);a.scale.x=1+.12*Math.sin(time*.28+i);a.scale.y=1+.08*Math.sin(time*.4+i*1.3);});
 
- // surface snow — hard-off inside Borealis Station, ice caves, mines, habitats
+ // surface snow — completely off inside Borealis Station, ice cavern, mines
  {const pIn=P&&P.pos?P.pos:cam.position;
-  const indoor=!!(window.__isIndoors&&(window.__isIndoors(cam.position)||window.__isIndoors(pIn)))
+  const noSnow=!!(typeof inNoSnowBox==='function'&&(inNoSnowBox(cam.position)||inNoSnowBox(pIn)))
+    ||!!(window.__noSnow&&(window.__noSnow(cam.position)||window.__noSnow(pIn)))
+    ||!!(window.__isIndoors&&(window.__isIndoors(cam.position)||window.__isIndoors(pIn)))
     ||!!(window.hab&&window.hab.dry)
-    ||!!(window.__glCave&&(window.__glCave(cam.position)||window.__glCave(pIn)))
-    ||!!(typeof nxDry==='function'&&(nxDry(cam.position)||nxDry(pIn)));
-  if(indoor||!above||!qCfg.snow){
+    ||!!(window.__glCave&&(window.__glCave(cam.position)||window.__glCave(pIn)));
+  if(noSnow||!above||!qCfg.snow){
     snow.visible=false;
-    if(snow.material)snow.material.opacity=0;
+    if(snow.material){snow.material.opacity=0;snow.material.size=0;}
   }else{
     snow.visible=true;
-    if(snow.material)snow.material.opacity=.75;
+    if(snow.material){snow.material.opacity=.75;snow.material.size=.25;}
     for(let i=0;i<SN;i++){const o=i*3;snowP[o+1]-=dt*(1.1+(i%5)*.28);snowP[o]+=Math.sin(time+i)*dt*.28;if(snowP[o+1]<1.5){snowP[o]=rnd(-18,18);snowP[o+1]=rnd(6,14);snowP[o+2]=rnd(-18,18);}}
     snowG.attributes.position.needsUpdate=true;snow.position.copy(cam.position);
   }}
@@ -2983,20 +2984,39 @@ window.__glUse=()=>{if(cine)return null;
   return null;
 };
 window.__glCave=p=>{for(const b of GLI)if(p.x>b.x0-2&&p.x<b.x1+2&&p.y>b.y0-2&&p.y<b.y1+2&&p.z>b.z0-2&&p.z<b.z1+2)return b;return null;};
-/* true if camera/player is inside any interior (station, mine, habitat) — used to kill outdoor FX */
+/* Hard AABBs covering every Borealis interior — particle snow is always off inside these */
+const NO_SNOW_BOXES=[
+  {x0:284,x1:316,y0:NXY-2,y1:NXY+10,z0:-280,z1:-240}, /* station */
+  {x0:296,x1:304,y0:NXY-2,y1:NXY+8,z0:-280,z1:-240},  /* station tubes */
+  {x0:274,x1:326,y0:NXY-2,y1:NXY+14,z0:-322,z1:-272}, /* Ice Cavern */
+  {x0:292,x1:308,y0:NXY-2,y1:NXY+12,z0:-336,z1:-314}, /* Mine tunnel */
+  {x0:268,x1:332,y0:NXY-2,y1:NXY+14,z0:-380,z1:-328}, /* Mining Facility */
+  {x0:320,x1:356,y0:NXY-2,y1:NXY+12,z0:-314,z1:-280}, /* Crystal Grotto */
+  {x0:246,x1:280,y0:NXY-10,y1:NXY+4,z0:-370,z1:-335}, /* Deep Gallery */
+  {x0:244,x1:272,y0:NXY-16,y1:NXY-4,z0:-395,z1:-364}, /* Gold Vein */
+  {x0:282,x1:318,y0:NXY-2,y1:NXY+12,z0:-414,z1:-388}, /* Deep Core */
+  {x0:290,x1:310,y0:NXY-2,y1:NXY+12,z0:-396,z1:-370}, /* Core Access */
+  {x0:266,x1:354,y0:NXY-30,y1:NXY-10,z0:-295,z1:-210}  /* Flooded galleries */
+];
+function inNoSnowBox(p){
+  if(!p)return false;
+  for(let i=0;i<NO_SNOW_BOXES.length;i++){
+    const b=NO_SNOW_BOXES[i];
+    if(p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1&&p.z>b.z0&&p.z<b.z1)return true;
+  }
+  return false;
+}
 window.__isIndoors=p=>{
   if(!p)return false;
+  if(inNoSnowBox(p))return true;
   if(window.hab&&window.hab.dry)return true;
   if(window.__glCave(p))return true;
   if(typeof nxDry==='function'&&nxDry(p))return true;
-  /* generous Borealis Station / Nexus campus footprint so snow never bleeds through roofs */
   if(typeof NXI!=='undefined')for(const b of NXI)if(p.x>b.x0-3&&p.x<b.x1+3&&p.y>b.y0-3&&p.y<b.y1+4&&p.z>b.z0-3&&p.z<b.z1+3)return true;
-  /* any glacier interior volume */
   if(typeof GLI!=='undefined')for(const b of GLI)if(p.x>b.x0-3&&p.x<b.x1+3&&p.y>b.y0-2&&p.y<b.y1+3&&p.z>b.z0-3&&p.z<b.z1+3)return true;
-  /* Borealis Station hard footprint (even if NXI miss) */
-  if(typeof GLST!=='undefined'&&Math.abs(p.x-GLST.x)<16&&Math.abs(p.z-GLST.z)<10&&p.y>NXY-1&&p.y<NXY+8)return true;
   return false;
 };
+window.__noSnow=p=>inNoSnowBox(p)||!!(window.__isIndoors&&window.__isIndoors(p));
 window.__glFab=()=>Math.hypot(P.pos.x-291,P.pos.z+264)<3.4&&Math.abs(P.pos.y-NXY)<3.5;
 window.__p2Count=()=>['borealis','rimecrab','lumenmoth','crystal','drillrig','borer'].filter(k=>codex[k]).length;
 window.__glScan=cb=>{cb('borealis',GLST.x,NXY+4,GLST.z,16);cb('drillrig',282,NXY+5,-355,8);cb('crystal',338,NXY+3,-297,5);cb('crystal',285,NXY+2,-306,3);
