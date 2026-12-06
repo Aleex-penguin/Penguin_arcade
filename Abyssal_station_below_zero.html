@@ -349,7 +349,8 @@ function applyQuality(q,silent){
   quality=q;qCfg=QSET[q];
   try{localStorage.setItem(QUALITY_KEY,q);}catch(e){}
   renderer.setPixelRatio(qCfg.pr);
-  if(qFX.snow)qFX.snow.visible=!!qCfg.snow;
+  /* snow visibility is owned by the frame loop (indoor-aware); only hard-disable here */
+  if(qFX.snow&&!qCfg.snow){qFX.snow.visible=false;if(qFX.snow.material)qFX.snow.material.opacity=0;}
   if(qFX.mow)qFX.mow.visible=!!qCfg.mow;
   if(qFX.bubbles)qFX.bubbles.visible=!!qCfg.bubbles;
   if(qFX.fish)qFX.fish.visible=!!qCfg.fish;
@@ -1548,14 +1549,24 @@ function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-la
  if((frameN&qCfg.waterMask)===0&&waterGeo.attributes.position){const wp=waterGeo.attributes.position;for(let i=0;i<wp.count;i+=(qCfg.waterMask?2:1)){const x=wp.getX(i),z=wp.getZ(i);wp.setY(i,Math.sin(time*.7+x*.015+z*.012)*.35+Math.sin(time*1.1+x*.028)*.18);}wp.needsUpdate=true;}
  if((frameN&qCfg.auroraMask)===0)auroras.forEach((a,i)=>{a.material.opacity=.42+.26*Math.sin(time*.35+i*1.8);a.scale.x=1+.12*Math.sin(time*.28+i);a.scale.y=1+.08*Math.sin(time*.4+i*1.3);});
 
- // surface snow — never inside Borealis Station, mines, habitats, or any interior
- {const indoor=!!(window.__isIndoors?window.__isIndoors(cam.position):(window.hab&&window.hab.dry)||(window.__glCave&&window.__glCave(cam.position)));
- snow.visible=!!qCfg.snow&&above&&!indoor;
- if(snow.visible){for(let i=0;i<SN;i++){const o=i*3;snowP[o+1]-=dt*(1.25+(i%5)*.32);snowP[o]+=Math.sin(time+i)*dt*.32;if(snowP[o+1]<0)snowP[o+1]=10;}snowG.attributes.position.needsUpdate=true;snow.position.copy(cam.position);}
- else{snow.visible=false;}}
+ // surface snow — hard-off inside Borealis Station, ice caves, mines, habitats
+ {const pIn=P&&P.pos?P.pos:cam.position;
+  const indoor=!!(window.__isIndoors&&(window.__isIndoors(cam.position)||window.__isIndoors(pIn)))
+    ||!!(window.hab&&window.hab.dry)
+    ||!!(window.__glCave&&(window.__glCave(cam.position)||window.__glCave(pIn)))
+    ||!!(typeof nxDry==='function'&&(nxDry(cam.position)||nxDry(pIn)));
+  if(indoor||!above||!qCfg.snow){
+    snow.visible=false;
+    if(snow.material)snow.material.opacity=0;
+  }else{
+    snow.visible=true;
+    if(snow.material)snow.material.opacity=.75;
+    for(let i=0;i<SN;i++){const o=i*3;snowP[o+1]-=dt*(1.1+(i%5)*.28);snowP[o]+=Math.sin(time+i)*dt*.28;if(snowP[o+1]<1.5){snowP[o]=rnd(-18,18);snowP[o+1]=rnd(6,14);snowP[o+2]=rnd(-18,18);}}
+    snowG.attributes.position.needsUpdate=true;snow.position.copy(cam.position);
+  }}
 
- // marine snow
- mow.visible=!!qCfg.mow&&cy<-.25&&!(window.hab&&window.hab.dry);
+ // marine snow — never indoors
+ mow.visible=!!qCfg.mow&&cy<-.25&&!(window.hab&&window.hab.dry)&&!(window.__isIndoors&&window.__isIndoors(cam.position));
  if(mow.visible&&(frameN&qCfg.faunaMask)===0){const cp=cam.position,step=dt*(qCfg.faunaMask+1);for(let i=0;i<MN;i++){const o=i*3;mp[o+1]-=step*.28;mp[o]+=Math.sin(time*.4+i)*step*.12;let d=mp[o]-cp.x;if(d>26)mp[o]-=52;else if(d<-26)mp[o]+=52;d=mp[o+1]-cp.y;if(d>18)mp[o+1]-=36;else if(d<-18)mp[o+1]+=36;d=mp[o+2]-cp.z;if(d>26)mp[o+2]-=52;else if(d<-26)mp[o+2]+=52;}mg.attributes.position.needsUpdate=true;}
 
  // bubbles
@@ -2968,14 +2979,19 @@ window.__glUse=()=>{if(cine)return null;
   for(const t of GLT)if(Math.hypot(P.pos.x-t.x,P.pos.z-t.z)<2.8&&Math.abs(P.pos.y-t.y)<3.5)return {l:(flags['gl_'+t.id]?'Review ':'Read ')+GLLORE[t.id].t,a:()=>glRead(t)};
   return null;
 };
-window.__glCave=p=>{for(const b of GLI)if(p.x>b.x0-1&&p.x<b.x1+1&&p.y>b.y0-1&&p.y<b.y1+1&&p.z>b.z0-1&&p.z<b.z1+1)return b;return null;};
+window.__glCave=p=>{for(const b of GLI)if(p.x>b.x0-2&&p.x<b.x1+2&&p.y>b.y0-2&&p.y<b.y1+2&&p.z>b.z0-2&&p.z<b.z1+2)return b;return null;};
 /* true if camera/player is inside any interior (station, mine, habitat) — used to kill outdoor FX */
 window.__isIndoors=p=>{
+  if(!p)return false;
   if(window.hab&&window.hab.dry)return true;
   if(window.__glCave(p))return true;
   if(typeof nxDry==='function'&&nxDry(p))return true;
   /* generous Borealis Station / Nexus campus footprint so snow never bleeds through roofs */
-  if(typeof NXI!=='undefined')for(const b of NXI)if(p.x>b.x0-2&&p.x<b.x1+2&&p.y>b.y0-2&&p.y<b.y1+3&&p.z>b.z0-2&&p.z<b.z1+2)return true;
+  if(typeof NXI!=='undefined')for(const b of NXI)if(p.x>b.x0-3&&p.x<b.x1+3&&p.y>b.y0-3&&p.y<b.y1+4&&p.z>b.z0-3&&p.z<b.z1+3)return true;
+  /* any glacier interior volume */
+  if(typeof GLI!=='undefined')for(const b of GLI)if(p.x>b.x0-3&&p.x<b.x1+3&&p.y>b.y0-2&&p.y<b.y1+3&&p.z>b.z0-3&&p.z<b.z1+3)return true;
+  /* Borealis Station hard footprint (even if NXI miss) */
+  if(typeof GLST!=='undefined'&&Math.abs(p.x-GLST.x)<16&&Math.abs(p.z-GLST.z)<10&&p.y>NXY-1&&p.y<NXY+8)return true;
   return false;
 };
 window.__glFab=()=>Math.hypot(P.pos.x-291,P.pos.z+264)<3.4&&Math.abs(P.pos.y-NXY)<3.5;
