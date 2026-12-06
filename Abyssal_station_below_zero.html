@@ -258,8 +258,10 @@ function glElev(x,z,e){
     const k2=1-sst(90,210,d2);
     if(k2>0)e=Math.max(e,lerp(e,NXY+(fbm(x*.04,z*.04)-.5)*8+18*k2,k2*.85));
   }
+  /* solid flat campus over Borealis Glacier plateau + soft skirts */
   const dx=Math.max(Math.abs(x-GLR.x)-GLR.hx,0),dz=Math.max(Math.abs(z-GLR.z)-GLR.hz,0),dd=Math.hypot(dx,dz);
-  if(dd<14)e=lerp(e,NXY,1-sst(0,14,dd));
+  if(dd<=0)e=Math.max(e,NXY);
+  else if(dd<22)e=Math.max(e,lerp(NXY,e,sst(0,22,dd)));
   return e;
 }
 function nxElev(x,z,e){
@@ -925,7 +927,7 @@ applyQuality(quality,true);
 const flareM=new T.Mesh(new T.SphereGeometry(.38,10,8),new T.MeshBasicMaterial({color:0xff8a40})),flareL=new T.PointLight(0xff8040,0,48,1.5);flareM.visible=false;scene.add(flareM,flareL);let flareT=0;
 
 /* state */
-const inv={scrap:0,copper:0,quartz:0,titanium:0,flare:3,charges:0,penguin:0,fabricator:0,locker:0,crystal:0,cobalt:0,silver:0},NAMES={crystal:'Resonant Crystal',cobalt:'Cobalt Ore',silver:'Silver Ore',scrap:'Scrap Metal',copper:'Copper Ore',quartz:'Frost Quartz',titanium:'Titanium Ore',flare:'Flare',charges:'Demolition Charges',penguin:'Penguin',fabricator:'Fabricator',locker:'Wall Locker'};
+const inv={scrap:0,copper:0,quartz:0,titanium:0,flare:3,charges:0,penguin:0,fabricator:0,locker:0,crystal:0,cobalt:0,silver:0,gold:0},NAMES={crystal:'Resonant Crystal',cobalt:'Cobalt Ore',silver:'Silver Ore',gold:'Gold Ore',scrap:'Scrap Metal',copper:'Copper Ore',quartz:'Frost Quartz',titanium:'Titanium Ore',flare:'Flare',charges:'Demolition Charges',penguin:'Penguin',fabricator:'Fabricator',locker:'Wall Locker'};
 const gear={warm:0,tank:0,suit:0,glide:0,cryo:0,lamp2:0,tank3:0,glide2:0,suit3:0},flags={},codex={};
 /* 4-slot hotbar: 0=Scanner, 1=Habitat Builder, 2=Flare Gun, 3=PDA */
 const HOTBAR_TOOLS=['scanner','builder','flare','pda'];
@@ -2610,6 +2612,10 @@ const GLLORE={
  cave1:{t:'Ice Cavern · Camp One Notes',x:'The walls ring when struck. Day 3, moths. They follow a lamp but never its light. Someone has chalked spirals on the east wall, twenty of them, smaller as they go deeper. The twentieth is not in anyone’s handwriting. — MARA: Count them again, Rook. There were nineteen when this note was written.'},
  mine1:{t:'Mine · Foreman’s Log',x:'Day 211. Core drill passed 600 m and the ice stopped being ice. We broke into a hollow that was warm, and it breathed out. Borers had used these shafts longer than we have had maps. I authorised a diver’s drive built from our cobalt, schematic attached. Head office told us not to build anything that helps us leave. — MARA: A drive designed by miners who wanted out. Blueprint filed: Seaglide Mk II.'},
  mine2:{t:'Mine · Excavation Ledger',x:'Output 40 t of crystal a week; quota doubled after the Nivalis requisition. Safety note: stored crystal “sings” above 40 t. Singing lots were shipped to Nexus. Eleven crew reported the sound in their teeth. The final column is headed “Responded.” — MARA: Nivalis, Nexus, Borealis. One supply chain feeding one song.'},
+ mine4:{t:'Mine · Track Control Log',x:'Loop A runs the upper galleries. Loop B was cut into the Deep Gallery after the gold assay came back positive. Carts still cycle on emergency power. Do not ride them. Three riders did not get off. — MARA: The track is still live. The mine is not as dead as it looks.'},
+ mine5:{t:'Deep Gallery · Gold Assay',x:'Vein density increases below −12 m from the plateau. Gold shares lattice space with resonant crystal — the same song, a different colour. Standing order amended: mine the gold, leave the crystal that hums. — MARA: They needed currency and a cage material from the same rock. Efficient. Unwise.'},
+ uw1:{t:'Flooded Gallery · Dive Report',x:'Shelf ice opened during the Relic aftershock. Seawater filled the lower adits. Cobalt and crystal still recoverable by diver. Gold pocket mapped in the east chamber. Air pocket above the ice hole — surface if your tank runs low. — MARA: An underwater mine under a glacier. Of course they built one.'},
+
  mine3:{t:'Mine · Drill Core Hatch',x:'SEALED FROM BELOW. DO NOT OPEN. The hatch is warm and unrusted. Under the stencil someone scratched: “it kept the door for us.” — MARA: I am reading a heartbeat through the hatch, eleven seconds between beats. It has been awake the whole time. With a Mk III suit and the demo charges we recovered, we can force this open.'},
 core1:{t:'Deep Core · First Pulse Log',x:'The chamber is older than the mine. Walls are grown crystal, not cut. The pulse is not random — it is counting. Forty-one beats, then silence, then forty-one again. The same number as the Borealis roster. — MARA: It knows how many of them answered. It is still counting the ones who did not.'}
 };
@@ -2635,6 +2641,8 @@ const glM={
  rust:new PH({color:0x9a5a30,shininess:20}),
  tent:new PH({color:0xd8a24a,shininess:10}),
  cobalt:new PH({color:0x3a6ac8,emissive:0x0a1a3a,shininess:60}),
+ gold:new PH({color:0xe8c040,emissive:0x3a2800,shininess:90,specular:0xffe890}),
+ rail:new PH({color:0x3a4048,shininess:40}),
  borer:new PH({color:0x9a8f96,shininess:25}),
  lamp:new T.MeshBasicMaterial({color:0xffc15a})
 };
@@ -2656,18 +2664,28 @@ function glRoom(name,x0,x1,z0,z1,h,doors,skip){doors=doors||'';skip=skip||'';
  const wz=(xa,xb,k)=>{if(skip.includes(k))return;if(doors.includes(k)){glWall(xa,xb,z0,cz-GH,h);glWall(xa,xb,cz+GH,z1,h);Bx(glG,xb-xa,h-DH,2*GH,glM.rock2,(xa+xb)/2,NXY+DH+(h-DH)/2,cz);}else glWall(xa,xb,z0,z1,h);};
  wx(z0-glTH,z0,'n');wx(z1,z1+glTH,'s');wz(x0-glTH,x0,'w');wz(x1,x1+glTH,'e');
  Bx(glG,x1-x0+2*glTH,1.4,z1-z0+2*glTH,glM.rock2,cx,NXY+h+.7,cz);
- Bx(glG,x1-x0,.1,z1-z0,glM.floor,cx,NXY+.05,cz);
+ /* solid walkable floor (visual + collision) */
+ Bx(glG,x1-x0,.22,z1-z0,glM.floor,cx,NXY+.11,cz);
+ nxBox(NXB,x0,x1,NXY,NXY+.55,z0,z1);
  GLI.push({name,x0:x0-(skip.includes('w')?glTH:0),x1,y0:NXY,y1:NXY+h,z0,z1});
  glHill(x0,x1,z0,z1,h);}
 function glTunnel(name,x0,x1,za,zb,h){
  glWall(x0-glTH,x0,za,zb,h);glWall(x1,x1+glTH,za,zb,h);
  Bx(glG,x1-x0+2*glTH,1.4,zb-za,glM.rock2,(x0+x1)/2,NXY+h+.7,(za+zb)/2);
- Bx(glG,x1-x0,.1,zb-za,glM.floor,(x0+x1)/2,NXY+.05,(za+zb)/2);
+ /* solid walkable floor (visual + collision) */
+ Bx(glG,x1-x0,.22,zb-za,glM.floor,(x0+x1)/2,NXY+.11,(za+zb)/2);
+ nxBox(NXB,x0,x1,NXY,NXY+.55,za,zb);
  for(let z=za+2;z<zb-1;z+=4){Bx(glG,.4,h,.4,glM.wood,x0+.3,NXY+h/2,z);Bx(glG,.4,h,.4,glM.wood,x1-.3,NXY+h/2,z);Bx(glG,x1-x0,.4,.5,glM.wood,(x0+x1)/2,NXY+h-.3,z);}
  GLI.push({name,x0,x1,y0:NXY,y1:NXY+h,z0:za-glTH,z1:zb+glTH});}
 function glTermW(id,x,z,face){Bx(glG,.9,1.1,.55,nxM.dark,x,NXY+.55,z);nxBox(NXB,x-.45,x+.45,NXY,NXY+1.1,z-.3,z+.3);const f={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[face];Bx(glG,f[0]?.05:.7,.42,f[1]?.05:.7,nxM.gn,x+f[0]*.3,NXY+.95,z+f[1]*.3);GLT.push({id,x,y:NXY,z});}
 function glTerm(H,id,x,z,face){H.prop(.9,1.1,.55,nxM.dark,x,z,0,1);const f={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[face];Bx(H.g,f[0]?.05:.7,.42,f[1]?.05:.7,nxM.gn,x+f[0]*.3,.6+.95,z+f[1]*.3);GLT.push({id,x:H.g.position.x+x,y:NXY+.6,z:H.g.position.z+z});}
-function glNode(k,x,z){const cr=k==='crystal',m=new T.Mesh(cr?new T.OctahedronGeometry(.8,0):new T.IcosahedronGeometry(.8,0),cr?glM.crys:glM.cobalt),y=NXY+.6;if(cr)m.scale.y=1.7;m.position.set(x,y,z);m.rotation.set(rnd(0,3),rnd(0,3),0);m.visible=false;scene.add(m);nodes.push({k,m,x,y,z,cool:0});}
+function glNode(k,x,z,y0){
+  const cr=k==='crystal',gd=k==='gold';
+  const mat=cr?glM.crys:gd?glM.gold:glM.cobalt;
+  const m=new T.Mesh(cr||gd?new T.OctahedronGeometry(gd?.7:.8,0):new T.IcosahedronGeometry(.8,0),mat);
+  const y=(y0!=null?y0:NXY)+.6;if(cr)m.scale.y=1.7;if(gd)m.scale.set(1.1,1.3,1.1);
+  m.position.set(x,y,z);m.rotation.set(rnd(0,3),rnd(0,3),0);m.visible=false;scene.add(m);nodes.push({k,m,x,y,z,cool:0});
+}
 function glMkCrab(hx,hz){const g=new T.Group(),sh=new PH({color:0xd2ecf6,shininess:70,specular:0xffffff}),dk=new PH({color:0x5e8fae,shininess:30});
  const b=new T.Mesh(new T.SphereGeometry(.5,10,7),sh);b.scale.set(1.25,.55,1);b.position.y=.36;g.add(b);
  for(let i=-1;i<=1;i++)Bx(g,.12,.28,.2,dk,i*.3,.74,-.05);
@@ -2681,6 +2699,9 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
 {const M=nxM;
  /* --- Borealis Research Station (enterable, pressurised) --- */
  const i0=NXI.length,H=nxRoom({id:'sta',name:'Borealis Station',x:GLST.x,z:GLST.z,w:26,d:14,doors:'ns',roof:'caps'});
+ /* solid exterior pad around station so outdoor approach is walkable */
+ Bx(glG,40,.35,36,glM.snow||glM.rock2,GLST.x,NXY+.12,GLST.z);
+ nxBox(NXB,GLST.x-20,GLST.x+20,NXY,NXY+.55,GLST.z-18,GLST.z+18);
  nxTube(300,-265,300,-277);
  nxTube(300,-251,300,-246);
  [[1.6,.09,M.yel],[1.78,.2,M.blue]].forEach(q=>{const r=new T.Mesh(new T.TorusGeometry(q[0],q[1],8,28),q[2]);r.position.set(300,NXY+1.75,-245.9);glG.add(r);});
@@ -2741,6 +2762,8 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
  window.__coreRoom={glow:coreGlow,light:coreLight,z:CORE_Z,active:0,tunnelBuilt:0};
  glTermW('core1',292,CORE_Z-6,'e');
  glTermW('mine1',276,-337,'e');glTermW('mine2',288,-350,'w');glTermW('mine3',300,-372.6,'s');
+ glTermW('mine4',318,-340,'w');
+ /* deep gallery + flooded terminals placed after those rooms exist */
  /* open collision + build the tunnel from mine → Deep Core */
  window.__openCorePath=function(){
   const H=window.__drillHatch;
@@ -2761,7 +2784,119 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
   }
  };
  glCry(274,-352,1.6);glCry(326,-366,1.8,glM.crys2);glCry(274,-368,1.2);
- /* resource nodes */
+
+ /* ===== BOREALIS MINE EXPANSION: drill, loop track, deep tunnels, gold, underwater caves ===== */
+ /* working industrial drill head (centre of Mining Facility) */
+ {const dx=300,dz=-350;
+  Bx(glG,5,1.4,5,glM.steel,dx,NXY+.7,dz);nxBox(NXB,dx-2.6,dx+2.6,NXY,NXY+1.5,dz-2.6,dz+2.6);
+  Cy(glG,1.1,1.4,7.5,glM.rust,dx,NXY+4.5,dz,12);nxBox(NXB,dx-1.2,dx+1.2,NXY,NXY+8.5,dz-1.2,dz+1.2);
+  Cy(glG,.35,.55,4.2,glM.steel,dx,NXY+1.2,dz-2.8,10).rotation.x=pi/2;
+  const bit=Cy(glG,.9,.2,1.6,glM.rust,dx,NXY+.9,dz-4.4,10);bit.rotation.x=pi/2;
+  for(let i=0;i<6;i++){const a=i/6*TAU;Cy(glG,.08,.08,1.2,glM.steel,dx+Math.cos(a)*.7,NXY+.9,dz-4.4+Math.sin(a)*.7,6).rotation.x=pi/2;}
+  Bx(glG,2.4,1.8,1.6,glM.steel,dx+3.2,NXY+1.1,dz);nxBox(NXB,dx+2.2,dx+4.2,NXY,NXY+2.2,dz-.9,dz+.9);
+  Sp(glG,.2,glM.lamp,dx+3.2,NXY+2.2,dz);
+  window.__mineDrill={bit,x:dx,z:dz};
+ }
+
+ /* long loop track through Mining Facility + side tunnels */
+ const TRACK=[
+  [278,-338],[286,-338],[294,-338],[300,-338],[306,-338],[314,-338],[322,-338],
+  [322,-346],[322,-354],[322,-362],[322,-368],
+  [314,-368],[306,-368],[300,-368],[294,-368],[286,-368],[278,-368],
+  [278,-362],[278,-354],[278,-346],[278,-338]
+ ];
+ function layRail(a,b){
+  const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1,mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2,ang=Math.atan2(dx,dz);
+  const r=Bx(glG,.35,.08,L+.15,glM.rail,mx,NXY+.06,mz);r.rotation.y=ang;
+  const r2=Bx(glG,.35,.08,L+.15,glM.rail,mx,NXY+.06,mz);r2.rotation.y=ang;r2.position.x+=Math.cos(ang)*.45;r2.position.z+=Math.sin(ang)*.45;
+  for(let t=0;t<L;t+=1.4){const u=t/L;Bx(glG,.9,.06,.22,glM.wood,a[0]+dx*u,NXY+.03,a[1]+dz*u).rotation.y=ang;}
+ }
+ for(let i=0;i<TRACK.length;i++)layRail(TRACK[i],TRACK[(i+1)%TRACK.length]);
+
+ /* side tunnels deeper into the mountain (lower galleries) */
+ function glDeepTunnel(name,x0,x1,z0,z1,yBase,h){
+  const cx=(x0+x1)/2,cz=(z0+z1)/2;
+  /* walls */
+  Bx(glG,x1-x0+2,h,2,glM.rock2,cx,yBase+h/2,z0-1);nxBox(NXB,x0-1,x1+1,yBase,yBase+h,z0-2,z0);
+  Bx(glG,x1-x0+2,h,2,glM.rock2,cx,yBase+h/2,z1+1);nxBox(NXB,x0-1,x1+1,yBase,yBase+h,z1,z1+2);
+  Bx(glG,2,h,z1-z0+2,glM.rock2,x0-1,yBase+h/2,cz);nxBox(NXB,x0-2,x0,yBase,yBase+h,z0-1,z1+1);
+  Bx(glG,2,h,z1-z0+2,glM.rock2,x1+1,yBase+h/2,cz);nxBox(NXB,x1,x1+2,yBase,yBase+h,z0-1,z1+1);
+  /* floor + ceiling */
+  Bx(glG,x1-x0,.22,z1-z0,glM.floor,cx,yBase+.11,cz);nxBox(NXB,x0,x1,yBase,yBase+.55,z0,z1);
+  Bx(glG,x1-x0+2,1.2,z1-z0+2,glM.rock2,cx,yBase+h+.6,cz);
+  GLI.push({name,x0,x1,y0:yBase,y1:yBase+h,z0,z1});
+  /* lamps */
+  for(let z=z0+3;z<z1;z+=6)Sp(glG,.18,glM.lamp,cx,yBase+h-1.2,z);
+ }
+ /* ramp down from Mining Facility west wall into Deep Gallery */
+ glDeepTunnel('Deep Gallery',250,276,-365,-340,NXY-6,7);
+ /* connecting shaft (visual ramp steps) */
+ for(let i=0;i<8;i++){const t=i/7;Bx(glG,4,.2,1.2,glM.steel,277,NXY-t*6+.1,-352-t*2);nxBox(NXB,275,279,NXY-t*6,NXY-t*6+.5,-353-t*2,-351-t*2);}
+ /* Gold Vein chamber deeper still */
+ glDeepTunnel('Gold Vein',248,268,-390,-368,NXY-12,8);
+ for(let i=0;i<6;i++){const t=i/5;Bx(glG,3.2,.2,1.1,glM.steel,263,NXY-6-t*6+.1,-366-t*3);nxBox(NXB,261.4,264.6,NXY-6-t*6,NXY-6-t*6+.5,-367-t*3,-365-t*3);}
+ /* gold nodes only in deep galleries */
+ [[254,-375],[258,-382],[262,-378],[252,-385],[266,-372],[250,-370],[264,-388],[256,-368]].forEach(q=>glNode('gold',q[0],q[1],NXY-12));
+ [[255,-355],[268,-348],[260,-360],[252,-342]].forEach(q=>glNode('cobalt',q[0],q[1],NXY-6));
+ /* terminal in deep gallery */
+ {const yb=NXY-12;Bx(glG,.9,1.1,.55,nxM.dark,255,yb+.55,-378);nxBox(NXB,254.55,255.45,yb,yb+1.1,-378.3,-377.7);Bx(glG,.05,.42,.7,nxM.gn,255.3,yb+.95,-378);GLT.push({id:'mine5',x:255,y:yb,z:-378});}
+ /* rails into deep gallery */
+ layRail([278,-352],[270,-352]);layRail([270,-352],[262,-352]);layRail([262,-352],[258,-360]);
+ layRail([258,-360],[258,-372]);layRail([258,-372],[258,-380]);
+
+ /* minecarts on the main loop */
+ const glCarts=[];
+ function mkCart(){
+  const c=new T.Group();
+  Bx(c,2.2,1.1,1.5,glM.rust,0,.85,0);
+  Bx(c,2.3,.2,1.6,glM.steel,0,1.45,0);
+  for(const a of[-1,1])for(const b of[-1,1]){const w=Cy(c,.28,.28,.18,glM.rail,a*.85,.28,b*.65,10);w.rotation.x=pi/2;}
+  glG.add(c);return c;
+ }
+ for(let i=0;i<4;i++)glCarts.push({m:mkCart(),u:i/4,spd:.035+i*.004});
+ window.__glCarts=glCarts;window.__glTrack=TRACK;
+
+ /* underwater ice caves + flooded mine under the glacier shelf */
+ const UW=NXY-22; /* underwater level */
+ function uwCave(name,x0,x1,z0,z1,h){
+  const cx=(x0+x1)/2,cz=(z0+z1)/2,yb=UW;
+  Bx(glG,x1-x0+3,h,2.2,glM.ice,cx,yb+h/2,z0-1.1);nxBox(NXB,x0-1.5,x1+1.5,yb,yb+h,z0-2.2,z0);
+  Bx(glG,x1-x0+3,h,2.2,glM.ice,cx,yb+h/2,z1+1.1);nxBox(NXB,x0-1.5,x1+1.5,yb,yb+h,z1,z1+2.2);
+  Bx(glG,2.2,h,z1-z0+3,glM.ice,x0-1.1,yb+h/2,cz);nxBox(NXB,x0-2.2,x0,yb,yb+h,z0-1.5,z1+1.5);
+  Bx(glG,2.2,h,z1-z0+3,glM.ice,x1+1.1,yb+h/2,cz);nxBox(NXB,x1,x1+2.2,yb,yb+h,z0-1.5,z1+1.5);
+  Bx(glG,x1-x0,.2,z1-z0,glM.floor,cx,yb+.1,cz);nxBox(NXB,x0,x1,yb,yb+.5,z0,z1);
+  Bx(glG,x1-x0+3,1.4,z1-z0+3,glM.ice,cx,yb+h+.7,cz);
+  GLI.push({name,x0,x1,y0:yb,y1:yb+h,z0,z1});
+  for(let i=0;i<5;i++)Sp(glG,.15,glM.crys,rnd(x0+2,x1-2),yb+h-1.5,rnd(z0+2,z1-2));
+ }
+ uwCave('Flooded Gallery',310,350,-290,-250,9);
+ uwCave('Under-Ice Mine',270,305,-250,-215,8);
+ /* connecting underwater tunnel */
+ {const x0=300,x1=312,z0=-250,z1=-248,yb=UW;
+  Bx(glG,12,6,4,glM.ice,306,yb+3,-249);nxBox(NXB,300,312,yb,yb+6,-252,-246);
+  Bx(glG,12,.2,3.5,glM.floor,306,yb+.1,-249);nxBox(NXB,300,312,yb,yb+.5,-251,-247);
+  GLI.push({name:'Flooded Passage',x0:300,x1:312,y0:yb,y1:yb+6,z0:-252,z1:-246});
+ }
+ /* cobalt + crystal in underwater mines */
+ [[320,-270],[340,-275],[330,-260],[315,-255],[345,-280]].forEach(q=>{
+  const m=new T.Mesh(new T.IcosahedronGeometry(.7,0),glM.cobalt);m.position.set(q[0],UW+.7,q[1]);m.visible=false;scene.add(m);nodes.push({k:'cobalt',m,x:q[0],y:UW+.7,z:q[1],cool:0});
+ });
+ [[280,-235],[290,-225],[275,-240],[295,-230]].forEach(q=>{
+  const m=new T.Mesh(new T.OctahedronGeometry(.75,0),glM.crys);m.scale.y=1.5;m.position.set(q[0],UW+.8,q[1]);m.visible=false;scene.add(m);nodes.push({k:'crystal',m,x:q[0],y:UW+.8,z:q[1],cool:0});
+ });
+ /* small gold pocket in flooded gallery */
+ [[335,-265],[325,-255]].forEach(q=>{
+  const m=new T.Mesh(new T.OctahedronGeometry(.65,0),glM.gold);m.scale.set(1.1,1.25,1.1);m.position.set(q[0],UW+.7,q[1]);m.visible=false;scene.add(m);nodes.push({k:'gold',m,x:q[0],y:UW+.7,z:q[1],cool:0});
+ });
+ /* entry markers from surface shelf into flooded caves (open ice holes) */
+ [[330,-270],[285,-230]].forEach(q=>{
+  Cy(glG,3.5,3.5,.4,glM.ice,q[0],UW+9.2,q[1],16);
+  Sp(glG,.3,glM.crys,q[0],UW+8.5,q[1]);
+ });
+ /* flooded gallery terminal */
+ {const yb=UW;Bx(glG,.9,1.1,.55,nxM.dark,330,yb+.55,-268);nxBox(NXB,329.55,330.45,yb,yb+1.1,-268.3,-267.7);Bx(glG,.05,.42,.7,nxM.gn,330.3,yb+.95,-268);GLT.push({id:'uw1',x:330,y:yb,z:-268});}
+
+ /* resource nodes (upper mine) */
  [[330,-292],[346,-294],[334,-304],[344,-305],[329,-300],[349,-299],[284,-310],[314,-312]].forEach(q=>glNode('crystal',q[0],q[1]));
  [[276,-345],[276,-362],[324,-370],[310,-372],[290,-372],[274,-372],[286,-340],[322,-336],[284,-292],[316,-312]].forEach(q=>glNode('cobalt',q[0],q[1]));
  /* creatures */
@@ -2824,11 +2959,27 @@ function glTick(dt){
  if(glBorer){const w=glBorer;for(let i=0;i<w.seg.length;i++){const ph=t*1.1-i*.5,a=t*.22-i*.13;w.seg[i].position.set(w.cx+Math.cos(a)*w.r,NXY+Math.sin(ph)*2.6+.2,w.cz+Math.sin(a)*w.r);}
   if(flags.coreOpen&&codex.borer&&!flags.coreScan&&Math.hypot(P.pos.x-w.cx,P.pos.z-w.cz)<18){flags.coreScan=1;toast('Deep Core scan complete','a');say('MARA: Borer path lines up with the pulse chamber. It is not nesting. It is keeping time.');saveDirty=true;}}
  const CR=window.__coreRoom;if(CR&&CR.active){const pulse=Math.sin(t*2.2)*.5+.5;CR.glow.visible=pulse>.2;CR.light.intensity=.8+pulse*2.2;}
+ /* minecarts loop the upper track */
+ const track=window.__glTrack,carts=window.__glCarts;
+ if(track&&carts&&track.length>1){
+  for(const c of carts){
+   c.u=(c.u+c.spd*dt)%1;
+   const n=track.length,f=c.u*n,i=f|0,t2=f-i,a=track[i%n],b=track[(i+1)%n];
+   const x=a[0]+(b[0]-a[0])*t2,z=a[1]+(b[1]-a[1])*t2;
+   c.m.position.set(x,NXY+.08,z);
+   c.m.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);
+  }
+ }
+ /* spin the industrial drill bit */
+ if(window.__mineDrill&&window.__mineDrill.bit)window.__mineDrill.bit.rotation.z=t*4.5;
  if(state!=='play'||P.dead)return;
  if(!flags.glSeen&&Math.hypot(P.pos.x-GLST.x,P.pos.z-GLST.z)<170){flags.glSeen=1;say('MARA: Surface contact, north-east. A glacier with a powered station on it. Borealis. It was not on any chart until the cage fell.');toast('New location: Borealis Glacier','a');if(typeof maraMark==='function')maraMark(GLST.x,GLST.z,'Borealis Glacier','#a8e0f0');saveDirty=true;}
  const cc2=window.__glCave(P.pos);
  if(cc2&&cc2.name==='Ice Cavern'&&!flags.glCave){flags.glCave=1;say('MARA: Ice cave. No wind, but the walls are ringing. Lamp on. Watch the lights that drift. They are alive.');saveDirty=true;}
- if(cc2&&cc2.name==='Mining Facility'&&!flags.glMine){flags.glMine=1;say('MARA: A working mine, abandoned mid-shift. Something moves under the floor at the far end. Keep scanning. It has not noticed you, or does not mind.');saveDirty=true;}
+ if(cc2&&cc2.name==='Mining Facility'&&!flags.glMine){flags.glMine=1;say('MARA: A working mine, abandoned mid-shift. Rails still powered. Carts looping the upper gallery. Something moves under the floor at the far end. Keep scanning.');saveDirty=true;}
+ if(cc2&&cc2.name==='Deep Gallery'&&!flags.glDeep){flags.glDeep=1;say('MARA: Lower gallery. The assay logs were right — gold density is climbing. Watch your footing on the ramp. The carts do not stop for foot traffic.');toast('Logged: Deep Gallery','a');saveDirty=true;}
+ if(cc2&&cc2.name==='Gold Vein'&&!flags.glGold){flags.glGold=1;say('MARA: Gold vein chamber. Crystal and gold in the same lattice. Mine carefully — the crystal still hums. Consortium left the gold for last. We do not have to.');toast('Biome: Gold Vein','a');if(typeof maraMark==='function')maraMark(258,-378,'Gold Vein','#e8c040');saveDirty=true;}
+ if(cc2&&(cc2.name==='Flooded Gallery'||cc2.name==='Under-Ice Mine'||cc2.name==='Flooded Passage')&&!flags.glFlood){flags.glFlood=1;say('MARA: Flooded adits under the shelf ice. The Relic aftershock opened these. Cobalt, crystal, and a gold pocket — all reachable if your tank holds. Surface through the ice holes if you need air.');toast('Biome: Flooded Mine','a');if(typeof maraMark==='function')maraMark(330,-270,'Flooded Gallery','#7fe3ff');saveDirty=true;}
  if(flags.collapsed&&!flags.glHint){flags.glHint=1;setTimeout(()=>{say('MARA: Correction to my last message. The collapse opened a seismic scar north-east, ending at a station called Borealis on a glacier. I am marking it. That is our next lead.');if(typeof maraMark==='function')maraMark(GLST.x,GLST.z,'Borealis Glacier','#a8e0f0');},9000);saveDirty=true;}
  for(const k in GLBP)if(!flags['bp_'+k]&&GLBP[k][1]()){flags['bp_'+k]=1;toast('Blueprint unlocked: '+GLBP[k][0],'a');blip(1040,.5);say('MARA: Blueprint filed: '+GLBP[k][0]+'. Any Fabricator can build it.');saveDirty=true;}
 }
