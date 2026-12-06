@@ -38,7 +38,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 /* PDA tablet */
 #pda{position:fixed;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;background:rgba(0,8,16,.55);pointer-events:auto}
 #pda[hidden]{display:none}
-#pda .pda-shell{width:min(920px,96vw);height:min(560px,86vh);background:linear-gradient(160deg,rgba(12,48,78,.94),rgba(6,28,48,.96));border:2px solid rgba(90,190,255,.55);border-radius:18px;box-shadow:0 0 40px rgba(40,160,255,.25),inset 0 0 60px rgba(40,140,220,.12);display:flex;flex-direction:column;overflow:hidden;position:relative}
+#pda .pda-shell{width:min(920px,96vw);height:min(560px,86vh);max-height:86vh;background:linear-gradient(160deg,rgba(12,48,78,.94),rgba(6,28,48,.96));border:2px solid rgba(90,190,255,.55);border-radius:18px;box-shadow:0 0 40px rgba(40,160,255,.25),inset 0 0 60px rgba(40,140,220,.12);display:flex;flex-direction:column;overflow:hidden;position:relative;flex-shrink:0}
 #pda .pda-tabs{display:flex;gap:6px;padding:12px 16px 0;justify-content:center}
 #pda .pda-tab{width:48px;height:36px;border-radius:8px 8px 0 0;border:1px solid rgba(100,200,255,.4);background:rgba(20,60,90,.6);color:#9fd8ff;font:700 14px var(--ui);cursor:pointer;display:flex;align-items:center;justify-content:center;position:relative}
 #pda .pda-tab.on{background:rgba(40,120,180,.85);border-color:#7fe3ff;color:#fff;box-shadow:0 0 12px rgba(80,180,255,.35)}
@@ -62,11 +62,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #pda .eq-slot.s{left:50%;bottom:0;transform:translate(-50%,0)}
 #pda .eq-slot.sw{left:8%;bottom:14%}
 #pda .eq-slot.nw{left:8%;top:14%}
-#pda .pda-map-wrap{position:relative;width:100%;flex:1;min-height:0;background:#041018;border:1px solid rgba(80,170,230,.3);border-radius:8px;overflow:hidden}
-#pda .pda-map-wrap canvas{width:100%;height:100%;display:block}
-#pda .pda-map-wrap .mm-label{position:absolute;font:600 9px var(--mono);color:#e6f7ff;text-shadow:0 0 4px #000;transform:translate(-50%,-120%);white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+#pda .pda-map-wrap{position:relative;width:100%;height:340px;max-height:calc(86vh - 160px);background:#041018;border:1px solid rgba(80,170,230,.3);border-radius:8px;overflow:hidden}
+#pda .pda-map-wrap canvas{width:100%;height:100%;display:block;pointer-events:none}
+#pda .pda-map-wrap .mm-label{position:absolute;font:600 9px var(--mono);color:#e6f7ff;text-shadow:0 0 4px #000;transform:translate(-50%,-120%);white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 #pda .pda-map-wrap .mm-label.bio{color:var(--amber)}
-#pda .pda-body.map-mode{display:flex;flex-direction:column;overflow:hidden;padding-bottom:12px}
+#pda .pda-body.map-mode{overflow:auto}
 #pda .pda-list{display:flex;flex-direction:column;gap:8px}
 #pda .pda-entry{padding:10px 12px;background:rgba(15,50,80,.4);border:1px solid rgba(80,170,230,.25);border-radius:6px}
 #pda .pda-entry h4{margin:0 0 4px;font:700 13px var(--ui);color:#7fe3ff;letter-spacing:.06em}
@@ -1357,17 +1357,8 @@ function renderPDA(){
   }else if(pdaTab==='map'){
     const wpN=mapWaypoints.length;
     body.classList.add('map-mode');
-    body.innerHTML='<div class="pda-head"><h3>Map · Field Chart</h3><span style="font:400 11px var(--mono);color:var(--dim)">Unexplored areas stay dark · travel to chart'+(wpN?' · '+wpN+' MARA marker'+(wpN>1?'s':''):'')+'</span></div><div class="pda-map-wrap" id="pdaMapWrap"><canvas id="pdaMap" width="800" height="380"></canvas></div>';
-    requestAnimationFrame(()=>{
-      const wrap=$('#pdaMapWrap'),c=$('#pdaMap');
-      if(wrap&&c){
-        const r=wrap.getBoundingClientRect();
-        const dpr=Math.min(window.devicePixelRatio||1,2);
-        c.width=Math.max(400,Math.floor(r.width*dpr));
-        c.height=Math.max(240,Math.floor(r.height*dpr));
-      }
-      drawPDAMap();
-    });
+    body.innerHTML='<div class="pda-head"><h3>Map · Field Chart</h3><span style="font:400 11px var(--mono);color:var(--dim)">Unexplored areas stay dark · travel to chart'+(wpN?' · '+wpN+' MARA marker'+(wpN>1?'s':''):'')+'</span></div><div class="pda-map-wrap" id="pdaMapWrap"><canvas id="pdaMap" width="720" height="340"></canvas></div>';
+    requestAnimationFrame(drawPDAMap);
   }else if(pdaTab==='data'){
     let h='<div class="pda-head"><h3>Databank · Logged points of interest</h3></div><div class="pda-list">';
     const pois=[];
