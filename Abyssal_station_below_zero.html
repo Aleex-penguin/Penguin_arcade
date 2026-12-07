@@ -2802,8 +2802,8 @@ Bx(glG,3,2,3,glM.rust,292,NXY+10,-367);Cy(glG,.9,.05,3.5,glM.rust,292,NXY+1.5,-3
  glCry(274,-352,1.6);glCry(326,-366,1.8,glM.crys2);glCry(274,-368,1.2);
 
  /* ===== BOREALIS MINE EXPANSION: drill, loop track, deep tunnels, gold, underwater caves ===== */
- /* working industrial drill head (centre of Mining Facility) */
- const dx=300,dz=-342;
+  /* working industrial drill head (centre of Mining Facility) */
+ {const dx=300,dz=-342;
   Bx(glG,5,1.4,5,glM.steel,dx,NXY+.7,dz);nxBox(NXB,dx-2.6,dx+2.6,NXY,NXY+1.5,dz-2.6,dz+2.6);
   Cy(glG,1.1,1.4,7.5,glM.rust,dx,NXY+4.5,dz,12);nxBox(NXB,dx-1.2,dx+1.2,NXY,NXY+8.5,dz-1.2,dz+1.2);
   Cy(glG,.35,.55,4.2,glM.steel,dx,NXY+1.2,dz-2.8,10).rotation.x=pi/2;
@@ -3158,9 +3158,9 @@ let lt=performance.now(),inH=false;
       ghostOK=can(sel)&&(!mustConnect||!!t.snap)&&!placed.some(q=>q.p.distanceTo(t.p)<0.5);
     }
     gm.color.setHex(ghostOK?0x6ff0c0:0xff5a48);
-    if(sig!==JSON.stringify(inv)+creative)refresh();
+        if(sig!==JSON.stringify(inv)+creative)refresh();
+  }
 })(lt);
-}
 
 /* ========== HOTBAR + TOOLS IN HAND + MINIMAP + PLACEABLE FAB/LOCKER ========== */
 try{(function toolsAndMap(){
