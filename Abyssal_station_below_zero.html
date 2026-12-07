@@ -437,7 +437,7 @@ const terrain=(function(){
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i),h=landHeight(x,z);
     /* keep continuous surface: true land is lifted a hair; shallow skirt stays near 0 so triangles never span the sky */
-    p.setY(i,h>0.05?h+.04: -0.8);
+    p.setY(i,(h>0.05&&Math.abs(x-300)<64&&z<-270&&z>-420)?-1:(h>0.05?h+.04:-.8));
     const t=clamp(h/38,0,1);
     m.copy(rock).lerp(snow,sst(.15,.55,t));
     if(t<.12)m.lerp(ice,.5);
@@ -1459,8 +1459,8 @@ function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-la
  else{
   const cp=Math.cos(P.pitch);cd.set(-Math.sin(P.yaw)*cp,Math.sin(P.pitch),-Math.cos(P.yaw)*cp);rt.set(Math.cos(P.yaw),0,-Math.sin(P.yaw));
   if(play&&!P.dead){
-   let ax=(K.KeyD?1:0)-(K.KeyA?1:0)+tm.x,az=(K.KeyW?1:0)-(K.KeyS?1:0)-tm.y;if(P.cine){ax=az=0;}const m=Math.hypot(ax,az);if(m>1){ax/=m;az/=m;}
-   const up=P.cine?0:(K.Space?1:0)-((K.ControlLeft||K.KeyC)?1:0)+tup,boost=(K.ShiftLeft||tboost)&&m>.1&&P.o2>0,sp=5*(gear.glide2?1.8:gear.glide?1.4:1)*(boost?1.6:1);
+   let ax=(K.KeyD?1:0)-(K.KeyA?1:0)+tm.x,az=(K.KeyW?1:0)-(K.KeyS?1:0)-tm.y;if(P.cine||window.__riding){ax=az=0;}const m=Math.hypot(ax,az);if(m>1){ax/=m;az/=m;}
+   const up=(P.cine||window.__riding)?0:(K.Space?1:0)-((K.ControlLeft||K.KeyC)?1:0)+tup,boost=(K.ShiftLeft||tboost)&&m>.1&&P.o2>0,sp=5*(gear.glide2?1.8:gear.glide?1.4:1)*(boost?1.6:1);
    const HB=window.hab,dry=!!(HB&&HB.dry&&!P.cine),clm=dry&&HB.climb;if(HB)HB.walk=dry;
    const dv=new T.Vector3();
    const lgh=landHeight(P.pos.x,P.pos.z),wlk=!dry&&lgh>.4&&P.pos.y<lgh+30;if(dry||wlk){dv.set(-Math.sin(P.yaw)*az+rt.x*ax,0,-Math.cos(P.yaw)*az+rt.z*ax);if(dv.lengthSq()>1)dv.normalize();dv.multiplyScalar(3.6*(gear.glide?1.1:1)*(boost?1.5:1));dv.y=clm?up*2.6:P.vel.y;}
@@ -1469,7 +1469,7 @@ function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-la
    const wm=dry||wlk;P.vel.lerp(dv,Math.min(1,dt*(wm?10:(m>.05||up?3.2:1.7))));if(wm&&!clm){P.vel.y-=18*dt;if(P.vel.y<-14)P.vel.y=-14;if(up>0&&(dry?HB.ground:P.pos.y<groundY(P.pos.x,P.pos.z)+1.0))P.vel.y=5.4;}
       P.pos.addScaledVector(P.vel,dt);
    if(!P.cine&&window.hab)window.hab.collide(P.pos,P.vel);
-   const gy=groundY(P.pos.x,P.pos.z);const onLandNow=landHeight(P.pos.x,P.pos.z)>0.4;const ty=onLandNow?gy+0.9:gy+1.1;if(P.pos.y<ty){P.pos.y=ty;if(P.vel.y<0)P.vel.y=0;if(onLandNow)P.under=false;}
+   let gy=groundY(P.pos.x,P.pos.z);const ugf=window.__ugFloor?window.__ugFloor(P.pos):null;if(ugf!=null)gy=ugf;const onLandNow=ugf!=null||landHeight(P.pos.x,P.pos.z)>0.4;const ty=onLandNow?gy+0.9:gy+1.1;if(P.pos.y<ty){P.pos.y=ty;if(P.vel.y<0)P.vel.y=0;if(onLandNow)P.under=false;}
    P.under=false;if(shelf(P.pos.x,P.pos.z)&&P.pos.y>-3.5){P.pos.y=-3.5;if(P.vel.y>0)P.vel.y=0;P.under=true;if(warnT<=0){toast('Ice overhead: find a gap to breathe','w');warnT=8;}}warnT-=dt;
    if(!onLandNow&&P.pos.y>.4){P.pos.y=.4;if(P.vel.y>0)P.vel.y=0;}
    P.pos.x=clamp(P.pos.x,-468,468);P.pos.z=clamp(P.pos.z,-468,468);
@@ -1494,6 +1494,7 @@ function frame(now){requestAnimationFrame(frame);try{let dt=Math.min(.05,(now-la
    if(!curInter&&window.hab)curInter=window.hab.petPrompt();
    if(!curInter&&window.__decUse)curInter=window.__decUse();
    if(!curInter&&window.__nxUse)curInter=window.__nxUse();
+   if(!curInter&&window.__trainUse)curInter=window.__trainUse();
    if(!curInter&&window.__glUse)curInter=window.__glUse();
    if(!curInter&&window.__eelUse)curInter=window.__eelUse();
    if(!curInter&&typeof window.__nearInterior==='function'){const ni=window.__nearInterior();if(ni){if(ni.type==='fab')curInter={l:'Use Fabricator',a:()=>toggleMenu()};else if(ni.type==='locker')curInter={l:'Open Wall Locker',a:()=>window.__openLocker(ni)};}}
@@ -2496,7 +2497,7 @@ const nxM={
  gn:new T.MeshBasicMaterial({color:0x6ff0c0})
 };
 const nxBox=(a,x0,x1,y0,y1,z0,z1)=>a.push({x0,x1,y0,y1,z0,z1});
-function nxNear(p){return (Math.abs(p.x-NXR.x)<=NXR.hx+4&&Math.abs(p.z-NXR.z)<=NXR.hz+4)||(Math.abs(p.x-GLR.x)<=GLR.hx+4&&Math.abs(p.z-GLR.z)<=GLR.hz+4);}
+function nxNear(p){return (Math.abs(p.x-NXR.x)<=NXR.hx+4&&Math.abs(p.z-NXR.z)<=NXR.hz+4)||(Math.abs(p.x-GLR.x)<=GLR.hx+4&&Math.abs(p.z-GLR.z)<=GLR.hz+4)||(p.x>180&&p.x<275&&p.z>-410&&p.z<-330);}
 function nxDry(p){if(!nxNear(p))return null;for(const b of NXI)if(p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1&&p.z>b.z0&&p.z<b.z1)return b;return null;}
 function nxCollide(p,v){if(!nxNear(p))return;for(const b of NXB)pushBox(p,v,b);}
 function nxTri(g,x,y,z,s,ry){const t=new T.Group();t.position.set(x,y,z);t.rotation.y=ry||0;g.add(t);
@@ -2650,7 +2651,7 @@ const glM={
  rock:new PH({color:0x5d7686,shininess:12,flatShading:true}),
  rock2:new PH({color:0x3f5566,shininess:10,flatShading:true,side:T.DoubleSide}),
  ice:new PH({color:0x9cd4ea,emissive:0x0b2a3c,shininess:90,specular:0xcff0ff}),
- floor:new PH({color:0x7fb2c8,emissive:0x07202e,shininess:70,specular:0xbfe6f4}),
+ floor:new PH({color:0x3b4a53,emissive:0x03080c,shininess:14,specular:0x20303a}),
  snow:nxM.snow,
  crys:new T.MeshBasicMaterial({color:0x7ffcff}),
  crys2:new T.MeshBasicMaterial({color:0xb48cff}),
@@ -2734,7 +2735,7 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
  /* --- Ice Cavern, tunnel, Crystal Grotto, Mining Facility --- */
  glRoom('Ice Cavern',278,322,-317,-277,10,'sne');
  glTunnel('Mine Tunnel',296,304,-331,-319,7);
- glRoom('Mining Facility',272,328,-375,-333,11,'ns'); /* n = hatch wall toward Deep Core, s = entry from cave */
+ glRoom('Mining Facility',272,328,-375,-333,11,'nsw'); /* n = hatch wall toward Deep Core, s = entry from cave */
  glRoom('Crystal Grotto',324,352,-309,-285,8,'','w');
  glDrip(278,322,-317,-277,10,34);glDrip(272,328,-375,-333,11,26);glDrip(324,352,-309,-285,8,20);
  /* cavern: expedition camp, ice columns, crystals */
@@ -2753,9 +2754,9 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
   for(let k=0;k<5;k++)Sp(c,.35,glM.cobalt,rnd(-.8,.8),1.55,rnd(-.5,.5),1,.8,1);nxBox(NXB,x-1.3,x+1.3,NXY,NXY+1.6,z-1.3,z+1.3);};
  cart(300,-338,pi/2,0);cart(300,-344,pi/2,0);cart(289,-346,.5,.35);
  /* drill rig (scan target) */
- Bx(glG,9,1.2,9,glM.steel,282,NXY+.6,-355);nxBox(NXB,277.5,286.5,NXY,NXY+1.2,-359.5,-350.5);
- Cy(glG,.55,.75,9.4,glM.steel,282,NXY+5.9,-355,10);nxBox(NXB,281.2,282.8,NXY,NXY+10.6,-355.8,-354.2);
- Bx(glG,3,2,3,glM.rust,282,NXY+10,-355);Cy(glG,.9,.05,3.5,glM.rust,282,NXY+1.5,-355,10).rotation.z=pi;
+ Bx(glG,9,1.2,9,glM.steel,292,NXY+.6,-367);nxBox(NXB,287.5,296.5,NXY,NXY+1.2,-371.5,-362.5);
+Cy(glG,.55,.75,9.4,glM.steel,292,NXY+5.9,-367,10);nxBox(NXB,291.2,292.8,NXY,NXY+10.6,-367.8,-366.2);
+Bx(glG,3,2,3,glM.rust,292,NXY+10,-367);Cy(glG,.9,.05,3.5,glM.rust,292,NXY+1.5,-367,10).rotation.z=pi;
  for(const z of[-340,-355,-368])for(const x of[278,322]){Bx(glG,.7,11,.7,glM.steel,x,NXY+5.5,z);nxBox(NXB,x-.35,x+.35,NXY,NXY+11,z-.35,z+.35);}
  for(const z of[-340,-355,-368])Bx(glG,44,.6,.6,glM.steel,300,NXY+10.4,z);
  for(const z of[-340,-352,-365])for(const x of[280,300,320])Sp(glG,.25,glM.lamp,x,NXY+9.6,z);
@@ -2816,93 +2817,88 @@ function glMkMoth(hx,hy,hz){const c=Math.random()<.55?0x7ffcff:0xffd27a,bm=new T
   window.__mineDrill={bit,x:dx,z:dz};
  }
 
- /* long loop track: upper mine → Deep Gallery → Gold Vein underground → back up */
- /* points are [x, y, z] — y is absolute world height */
- const Y0=NXY+.14, Y1=NXY-6+.14, Y2=NXY-12+.14;
- const TRACK=[
-  /* upper gallery loop */
-  [300,Y0,-338],[310,Y0,-338],[320,Y0,-338],
-  [320,Y0,-348],[320,Y0,-358],[320,Y0,-368],
-  [310,Y0,-368],[300,Y0,-368],[290,Y0,-368],[280,Y0,-368],
-  [280,Y0,-358],[280,Y0,-348],[280,Y0,-340],
-  /* ramp mouth → descend into Deep Gallery */
-  [276,Y0,-350],[272,Y0-2,-350],[268,Y0-4,-350],[264,Y1,-350],
-  /* Deep Gallery circuit */
-  [258,Y1,-348],[252,Y1,-348],[252,Y1,-356],[252,Y1,-364],
-  [258,Y1,-364],[264,Y1,-364],
-  /* descend into Gold Vein chamber */
-  [264,Y1-2,-370],[262,Y1-4,-374],[260,Y2,-378],
-  /* Gold Vein underground loop */
-  [256,Y2,-382],[252,Y2,-386],[250,Y2,-382],[250,Y2,-376],
-  [252,Y2,-372],[256,Y2,-370],[260,Y2,-372],[262,Y2,-376],
-  [260,Y2,-380],[256,Y2,-384],
-  /* climb back through Deep Gallery */
-  [258,Y2,-378],[260,Y1-4,-374],[262,Y1-2,-370],[264,Y1,-364],
-  [264,Y1,-356],[264,Y1,-350],
-  /* ramp up to upper mine */
-  [268,Y0-4,-350],[272,Y0-2,-350],[276,Y0,-350],
-  [280,Y0,-340],[290,Y0,-338]
- ];
- /* brighter, thicker rails so tracks stay visible */
- const railMat=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80,specular:0xd0e0f0});
- const tieMat=new PH({color:0x6a4420,shininess:8});
- function layRail(a,b){
-  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
-  const horiz=Math.hypot(dx,dz)||1,L=Math.hypot(dx,dy,dz)||1;
-  const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,mz=(a[2]+b[2])/2;
-  const yaw=Math.atan2(dx,dz),pitch=Math.atan2(-dy,horiz);
-  const g=new T.Group();g.position.set(mx,my,mz);g.rotation.order='YXZ';g.rotation.y=yaw;g.rotation.x=pitch;glG.add(g);
-  /* two parallel rails */
-  Bx(g,.22,.16,L+.25,railMat,-.45,0,0);
-  Bx(g,.22,.16,L+.25,railMat,.45,0,0);
-  /* wooden ties */
-  for(let t=0;t<L;t+=.85){
-   const u=t-L/2;
-   Bx(g,1.2,.12,.3,tieMat,0,-.1,u);
-  }
- }
- for(let i=0;i<TRACK.length;i++)layRail(TRACK[i],TRACK[(i+1)%TRACK.length]);
-
- /* side tunnels deeper into the mountain (lower galleries) */
- function glDeepTunnel(name,x0,x1,z0,z1,yBase,h){
-  const cx=(x0+x1)/2,cz=(z0+z1)/2;
-  /* walls */
-  Bx(glG,x1-x0+2,h,2,glM.rock2,cx,yBase+h/2,z0-1);nxBox(NXB,x0-1,x1+1,yBase,yBase+h,z0-2,z0);
-  Bx(glG,x1-x0+2,h,2,glM.rock2,cx,yBase+h/2,z1+1);nxBox(NXB,x0-1,x1+1,yBase,yBase+h,z1,z1+2);
-  Bx(glG,2,h,z1-z0+2,glM.rock2,x0-1,yBase+h/2,cz);nxBox(NXB,x0-2,x0,yBase,yBase+h,z0-1,z1+1);
-  Bx(glG,2,h,z1-z0+2,glM.rock2,x1+1,yBase+h/2,cz);nxBox(NXB,x1,x1+2,yBase,yBase+h,z0-1,z1+1);
-  /* floor + ceiling */
-  Bx(glG,x1-x0,.22,z1-z0,glM.floor,cx,yBase+.11,cz);nxBox(NXB,x0,x1,yBase,yBase+.55,z0,z1);
-  Bx(glG,x1-x0+2,1.2,z1-z0+2,glM.rock2,cx,yBase+h+.6,cz);
-  GLI.push({name,x0,x1,y0:yBase,y1:yBase+h,z0,z1});
-  /* lamps */
-  for(let z=z0+3;z<z1;z+=6)Sp(glG,.18,glM.lamp,cx,yBase+h-1.2,z);
- }
- /* ramp down from Mining Facility west wall into Deep Gallery */
- glDeepTunnel('Deep Gallery',250,276,-365,-340,NXY-6,7);
- /* connecting shaft (visual ramp steps) */
- for(let i=0;i<8;i++){const t=i/7;Bx(glG,4,.2,1.2,glM.steel,277,NXY-t*6+.1,-352-t*2);nxBox(NXB,275,279,NXY-t*6,NXY-t*6+.5,-353-t*2,-351-t*2);}
- /* Gold Vein chamber deeper still */
- glDeepTunnel('Gold Vein',248,268,-390,-368,NXY-12,8);
- for(let i=0;i<6;i++){const t=i/5;Bx(glG,3.2,.2,1.1,glM.steel,263,NXY-6-t*6+.1,-366-t*3);nxBox(NXB,261.4,264.6,NXY-6-t*6,NXY-6-t*6+.5,-367-t*3,-365-t*3);}
- /* gold nodes only in deep galleries */
- [[254,-375],[258,-382],[262,-378],[252,-385],[266,-372],[250,-370],[264,-388],[256,-368]].forEach(q=>glNode('gold',q[0],q[1],NXY-12));
- [[255,-355],[268,-348],[260,-360],[252,-342]].forEach(q=>glNode('cobalt',q[0],q[1],NXY-6));
- /* terminal in deep gallery */
- {const yb=NXY-12;Bx(glG,.9,1.1,.55,nxM.dark,255,yb+.55,-378);nxBox(NXB,254.55,255.45,yb,yb+1.1,-378.3,-377.7);Bx(glG,.05,.42,.7,nxM.gn,255.3,yb+.95,-378);GLT.push({id:'mine5',x:255,y:yb,z:-378});}
- /* deep-gallery rails are part of the main TRACK loop above */
-
- /* minecarts on the main loop */
- const glCarts=[];
- function mkCart(){
-  const c=new T.Group();
-  Bx(c,2.2,1.1,1.5,glM.rust,0,.85,0);
-  Bx(c,2.3,.2,1.6,glM.steel,0,1.45,0);
-  for(const a of[-1,1])for(const b of[-1,1]){const w=Cy(c,.28,.28,.18,glM.rail,a*.85,.28,b*.65,10);w.rotation.x=pi/2;}
-  glG.add(c);return c;
- }
- for(let i=0;i<4;i++)glCarts.push({m:mkCart(),u:i/4,spd:.035+i*.004});
- window.__glCarts=glCarts;window.__glTrack=TRACK;
+ /* ===== BOREALIS DEEP RAILWAY: reversing loop, bridge, drivable locomotive ===== */
+{
+const NY=NXY,V3=T.Vector3,hyp=Math.hypot;
+const KP=[[294,0,-354],[284,0,-354],[270,0,-354],[258,-1,-354],[244,-4.5,-354],[230,-8.5,-354],[216,-12.5,-354],[204,-14.2,-354],
+[194,-15,-360],[189,-15.5,-372],[193,-16.2,-386],[206,-17,-398],[226,-17.5,-402],[246,-17.5,-399],[262,-17.2,-392],[270,-17,-385],[266,-16.2,-379],
+[256,-14.8,-376.5],[244,-12,-373],[234,-9.2,-368.5],[227,-6,-363],[224,-3.4,-357],[224,-1.9,-350],
+[225,-1.5,-343],[231,-1.4,-337],[242,-1.3,-336],[253,-1.1,-341],[260,-.8,-349],[265,-.5,-354],
+[272,0,-354],[284,0,-354],[294,0,-354]];
+const curve=new T.CatmullRomCurve3(KP.map(k=>new V3(k[0],k[1],k[2])),false,'centripetal');
+const NS=Math.round(curve.getLength()),pts=curve.getSpacedPoints(NS);
+const F=pts.map((p,i)=>{const t=pts[Math.min(NS,i+1)].clone().sub(pts[Math.max(0,i-1)]).normalize();return{x:p.x,y:p.y,z:p.z,tx:t.x,ty:t.y,tz:t.z,yaw:Math.atan2(t.x,t.z)};});
+let iM=0,bd=1e9;F.forEach((s,i)=>{if(i>NS*.5){const d=hyp(s.x-265,s.z+354);if(d<bd){bd=d;iM=i;}}});
+const o=new T.Object3D();o.rotation.order='YXZ';const M4=new T.Matrix4(),Q0=new T.Quaternion();
+const mk=s=>{o.position.set(s.x,NY+s.y,s.z);o.rotation.set(-Math.asin(clamp(s.ty,-1,1)),s.yaw,0);o.updateMatrix();};
+const add=(a,lx,ly,lz,sx,sy,sz)=>{M4.compose(new V3(lx,ly,lz),Q0,new V3(sx,sy,sz));M4.premultiply(o.matrix);a.push(M4.clone());};
+const SH=[],FL=[],RL=[],TI=[],WD=[],LM=[],DK=[],U=[];
+for(let i=0;i<=iM;i++){const s=F[i],hz=hyp(s.tx,s.tz)||1,rx=s.tz/hz,rz=-s.tx/hz;
+ U.push({x:s.x,z:s.z,y:NY+s.y});mk(s);
+ add(TI,0,.05,0,1.5,.1,.3);add(RL,-.45,.14,0,.14,.14,1.4);add(RL,.45,.14,0,.14,.14,1.4);
+ if(s.x>268.5)continue; /* inside the Mining Facility */
+ let up=0,nc=0;const sk=[0,0];
+ for(let j=0;j<=iM;j++){if(Math.abs(i-j)<25)continue;const q=F[j],dx=q.x-s.x,dz=q.z-s.z,d=hyp(dx,dz),dy=s.y-q.y;
+  if(d<3.8){if(dy>5)up=1;else if(dy<-5)nc=1;}
+  if(d<5.4&&Math.abs(dy)<3.4)sk[dx*rx+dz*rz>0?1:0]=1;}
+ if(i%2)continue;
+ const b={name:s.y<-15?'Gold Vein':'Deep Gallery',gl:1,x0:s.x-4.4,x1:s.x+4.4,y0:NY+s.y-1,y1:NY+s.y+6.5,z0:s.z-4.4,z1:s.z+4.4};NXI.push(b);GLI.push(b);
+ if(!up)add(FL,0,-.3,0,7,.6,2.4);else{add(DK,0,-.2,0,6.6,.4,2.4);add(DK,-3,-.9,0,.4,1.2,2.4);add(DK,3,-.9,0,.4,1.2,2.4);}
+ if(!nc)add(SH,0,6.3,0,8.6,1,2.4);
+ for(const sg of[-1,1]){if(sk[sg>0?1:0])continue;add(SH,sg*3.6,2.9,0,1.2,6.4,2.4);
+  const x=s.x+rx*sg*3.6,z=s.z+rz*sg*3.6,ex=Math.abs(s.tx)*1.2+Math.abs(rx)*.6+.15,ez=Math.abs(s.tz)*1.2+Math.abs(rz)*.6+.15;
+  nxBox(NXB,x-ex,x+ex,NY+s.y-.5,NY+s.y+6,z-ez,z+ez);}
+ if(i%12===0){add(WD,-3.05,2.8,0,.3,5.6,.3);add(WD,3.05,2.8,0,.3,5.6,.3);add(WD,0,5.75,0,6.5,.3,.35);if(!nc)add(LM,0,5.5,.3,1,1,1);}
+}
+const BG=new T.BoxGeometry(1,1,1),inst=(g,m,a)=>{const im=new T.InstancedMesh(g,m,Math.max(1,a.length));a.forEach((x,i)=>im.setMatrixAt(i,x));im.count=a.length;im.frustumCulled=false;glG.add(im);};
+inst(BG,PM(0x3a454d,{flatShading:true}),SH);inst(BG,glM.floor,FL);inst(BG,PM(0x8a96a0,{emissive:0x2a343c,shininess:80}),RL);
+inst(BG,PM(0x6a4420,{shininess:8}),TI);inst(BG,glM.wood,WD);inst(BG,glM.wood,DK);inst(new T.SphereGeometry(.2,6,5),glM.lamp,LM);
+/* underground floor lookup (blended between the two nearest samples so slopes are smooth) */
+window.__ugFloor=p=>{if(p.x>275||p.x<180||p.z>-330||p.z<-410)return null;let a=null,b=null,da=1e9,db=1e9;
+ for(const u of U){if(u.y>NY-.3||u.y>p.y+1||p.y>u.y+7.5)continue;const dx=u.x-p.x,dz=u.z-p.z,d=dx*dx+dz*dz;if(d>11)continue;
+  if(d<da){b=a;db=da;a=u;da=d;}else if(d<db){b=u;db=d;}}
+ if(!a)return null;let y=a.y;if(b&&Math.abs(b.y-a.y)<3){const wa=1/(Math.sqrt(da)+.3),wb=1/(Math.sqrt(db)+.3);y=(a.y*wa+b.y*wb)/(wa+wb);}
+ return y-.48;};
+/* gold + cobalt in the new tunnels, and the gold assay terminal */
+[150,168,186,204,222,240,258,276,294,312].forEach((i,k)=>{const s=F[Math.min(i,iM-30)],hz=hyp(s.tx,s.tz)||1,sg=k%2?1:-1;
+ glNode(k%3==2?'cobalt':'gold',s.x+s.tz/hz*sg*2.3,s.z-s.tx/hz*sg*2.3,NY+s.y);});
+{const s=F[132],hz=hyp(s.tx,s.tz)||1,x=s.x-s.tz/hz*2.6,z=s.z+s.tx/hz*2.6,yb=NY+s.y;
+ Bx(glG,.9,1.1,.55,nxM.dark,x,yb+.55,z);Bx(glG,.05,.42,.7,nxM.gn,x+.3,yb+.95,z);GLT.push({id:'mine5',x,y:yb,z});}
+/* ----- rolling stock (battery loco + 2 riveted hoppers) ----- */
+const stl=PM(0x23282c,{shininess:50}),blk=PM(0x121518,{shininess:35}),gry=PM(0x6d767d,{shininess:30}),slv=PM(0xb8c2c8,{shininess:90});
+const WH=[];
+function wheels(g,zs,off){for(const z of zs)for(const sx of[-1,1]){const w=new T.Group();w.position.set(sx*.5,.23,z);g.add(w);
+ w.add(new T.Mesh(new T.CylinderGeometry(.23,.23,.1,14).rotateZ(pi/2),stl),new T.Mesh(new T.CylinderGeometry(.09,.09,.14,10).rotateZ(pi/2),slv));WH.push({w,off});}}
+function mkLoco(){const g=new T.Group();
+ Bx(g,1.3,.5,3.6,blk,0,.62,0);Bx(g,1.45,.42,.5,stl,0,.6,1.75);Bx(g,1.45,.42,.5,stl,0,.6,-1.75);
+ Bx(g,1.2,.9,1.5,stl,0,1.3,.4);Bx(g,.02,.5,.7,gry,.62,1.35,.4);Bx(g,.02,.5,.7,gry,-.62,1.35,.4);
+ Bx(g,1.25,1.5,.1,blk,0,1.55,-1.55);Bx(g,.55,.1,.5,gry,0,.95,-1);Bx(g,.55,.5,.08,gry,0,1.2,-1.28);
+ Cy(g,.03,.03,.5,slv,.3,1.2,-.5,6);Cy(g,.14,.14,.06,slv,0,1.1,1.99,14).rotation.x=pi/2;
+ const hl=new T.PointLight(0xffe2b0,1.6,18,2);hl.position.set(0,1.4,2.3);g.add(hl);wheels(g,[-1.1,1.1],0);glG.add(g);return g;}
+function mkHop(off){const g=new T.Group(),sh=new T.Shape();
+ sh.moveTo(-.85,.5);sh.lineTo(.85,.5);sh.lineTo(1.3,1.35);sh.quadraticCurveTo(1.35,1.75,1.05,1.75);sh.lineTo(-1.05,1.75);sh.quadraticCurveTo(-1.35,1.75,-1.3,1.35);sh.closePath();
+ const ge=new T.ExtrudeGeometry(sh,{depth:1.5,bevelEnabled:false});ge.translate(0,0,-.75);ge.rotateY(pi/2);
+ g.add(new T.Mesh(ge,PM(0x2c3237,{shininess:55,flatShading:true})));Bx(g,1.1,.12,2.4,blk,0,.42,0);
+ Cy(g,.04,.04,2.2,woodM,.78,1.1,0,6).rotation.x=pi/2;Sp(g,1,PM(0x4d5258),0,1.78,0,.62,.2,1.05);Sp(g,.18,glM.gold,.2,1.95,.3);Sp(g,.15,glM.cobalt,-.25,1.93,-.4);
+ wheels(g,[-.7,.7],off);glG.add(g);return g;}
+const loco=mkLoco(),cars=[[mkHop(3.5),3.5],[mkHop(6.5),6.5]];
+const sp=s=>{s=clamp(s,0,NS-1.001);const i=s|0,f=s-i,a=F[i],b=F[i+1];return{x:lerp(a.x,b.x,f),y:lerp(a.y,b.y,f)+NY+.14,z:lerp(a.z,b.z,f),yaw:Math.atan2(lerp(a.tx,b.tx,f),lerp(a.tz,b.tz,f)),pit:-Math.asin(clamp(lerp(a.ty,b.ty,f),-1,1))};};
+let ts=9,tv=0,riding=0,lastT=performance.now();
+const pose=(g,s)=>{const p=sp(s);g.position.set(p.x,p.y,p.z);g.rotation.order='YXZ';g.rotation.set(p.pit,p.yaw,0);return p;};
+function board(){riding=1;window.__riding=1;const p=sp(ts);P.yaw=p.yaw+pi;P.pitch=-.05;P.vel.set(0,0,0);toast('Locomotive: W/S = throttle · release to stop · E to leave','a');}
+function leave(){riding=0;window.__riding=0;tv=0;const p=sp(ts);P.pos.set(p.x+Math.cos(p.yaw)*1.9,p.y+1.1,p.z-Math.sin(p.yaw)*1.9);P.vel.set(0,0,0);}
+window.__trainUse=()=>{if(P.cine)return null;
+ if(riding)return{l:'Leave locomotive · W/S throttle · '+Math.round(Math.abs(tv)*3.6)+' km/h',a:leave};
+ if(hyp(P.pos.x-loco.position.x,P.pos.z-loco.position.z)<3.6&&Math.abs(P.pos.y-loco.position.y)<4.5)return{l:'Board mine locomotive',a:board};return null;};
+(function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-lastT)/1000||.016);lastT=now;
+ if(riding&&(P.dead||(state!=='play'&&state!=='menu')))leave();
+ if(riding&&state==='play'){const th=clamp((K.KeyW?1:0)-(K.KeyS?1:0)-tm.y,-1,1),tg=th>0?th*8:th*4;
+  tv+=clamp(tg-tv,-6*dt,3*dt);const n=ts+tv*dt;ts=clamp(n,7.6,NS-2);if(ts!==n)tv=0;}else if(!riding)tv=0;
+ const p=pose(loco,ts);cars.forEach(c=>pose(c[0],ts-c[1]));
+ WH.forEach(w=>w.w.rotation.x=(ts-w.off)*4.35);
+ if(riding){loco.updateMatrixWorld(true);P.pos.copy(loco.localToWorld(new V3(0,2,-1)));P.vel.set(0,0,0);}
+})(lastT);
+}
 
  /* underwater ice caves + flooded mine under the glacier shelf */
  const UW=NXY-22; /* underwater level */
@@ -3019,7 +3015,7 @@ window.__isIndoors=p=>{
 window.__noSnow=p=>inNoSnowBox(p)||!!(window.__isIndoors&&window.__isIndoors(p));
 window.__glFab=()=>Math.hypot(P.pos.x-291,P.pos.z+264)<3.4&&Math.abs(P.pos.y-NXY)<3.5;
 window.__p2Count=()=>['borealis','rimecrab','lumenmoth','crystal','drillrig','borer'].filter(k=>codex[k]).length;
-window.__glScan=cb=>{cb('borealis',GLST.x,NXY+4,GLST.z,16);cb('drillrig',282,NXY+5,-355,8);cb('crystal',338,NXY+3,-297,5);cb('crystal',285,NXY+2,-306,3);
+window.__glScan=cb=>{cb('borealis',GLST.x,NXY+4,GLST.z,16);cb('drillrig',292,NXY+5,-367,8);cb('crystal',338,NXY+3,-297,5);cb('crystal',285,NXY+2,-306,3);
  for(const c of glCrabs)cb('rimecrab',c.x,c.m.position.y+.4,c.z,1.3);
  for(const m of glMoths){const q=m.m.position;cb('lumenmoth',q.x,q.y,q.z,1.2);}
  if(glBorer)cb('borer',glBorer.seg[0].position.x,NXY+1.5,glBorer.seg[0].position.z,3.2);};
