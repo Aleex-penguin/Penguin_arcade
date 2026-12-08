@@ -2816,12 +2816,21 @@ Bx(glG,3,2,3,glM.rust,292,NXY+10,-367);Cy(glG,.9,.05,3.5,glM.rust,292,NXY+1.5,-3
 /* ===== BOREALIS DEEP RAILWAY v2: open cut, tunnels under the glacier plateau, loop, 4 spurs, bridges, drivable loco ===== */
 {
 const NY=NXY,V3=T.Vector3,hyp=Math.hypot,ZC=-354,CX0=228,CX1=270,CHW=5.6,TH=6.5;
-const inCut=(x,z)=>x>=CX0&&x<=CX1&&Math.abs(z-ZC)<CHW;
+const inCut=(x,z)=>false; /* surface open-cut removed – all track is underground except designed portals */
 const fixK=k=>{let y=k[1];if(k[0]<271&&!inCut(k[0],k[2]))y=Math.min(y,elevation(k[0],k[2])-NY-8);return new V3(k[0],y,k[2]);};
-const MAIN=[[310,0,-354],[300,0,-354],[284,0,-354],[272,0,-354],
-[262,-.5,-354],[254,-2,-354],[246,-4.4,-354],[238,-7.4,-354],[230,-10.6,-354],[222,-13.2,-355],[216,-15.6,-359],[213,-17.2,-366],[216,-18.6,-374],[226,-20,-380],
-[240,-21,-382],[256,-21.6,-382],[272,-19.6,-382],[288,-21,-381],[304,-22.6,-379],[318,-23.2,-374],[326,-23.4,-364],[326,-23.6,-352],[320,-23.6,-340],[308,-23.4,-331],[292,-22.6,-326],[274,-21,-324],[256,-19.4,-323],[238,-17.4,-325],[224,-15.6,-329],[216,-14.6,-337],[217,-13.8,-345],[223,-13,-351.5],
-[230,-10.6,-354],[238,-7.4,-354],[246,-4.4,-354],[254,-2,-354],[262,-.5,-354],[272,0,-354],[284,0,-354],[300,0,-354],[310,0,-354]];
+const MAIN=[
+/* surface portal A (near original mine) then immediately dives */
+[310,0.2,-354],[304,0.1,-354],[298,-1.5,-354],[292,-4.2,-354],[286,-7.8,-354],[280,-11.5,-354],
+/* deep oval body – stays buried under the glacier */
+[272,-15.2,-354],[262,-17.8,-356],[250,-19.4,-362],[238,-20.6,-372],[228,-21.2,-384],
+[222,-21.6,-396],[224,-21.8,-408],[236,-21.6,-418],[252,-21.0,-424],[270,-20.2,-422],
+[288,-19.0,-414],[304,-17.6,-400],[316,-16.2,-384],[322,-15.4,-368],[324,-15.0,-354],
+[322,-15.2,-340],[314,-16.0,-326],[300,-17.2,-316],[282,-18.4,-310],[264,-19.2,-308],
+[246,-19.6,-312],[232,-19.0,-322],[224,-17.8,-336],[222,-16.0,-348],[226,-13.5,-354],
+/* rise back toward portal A – still mostly covered until the last few metres */
+[236,-10.0,-354],[248,-6.5,-354],[260,-3.2,-354],[272,-1.0,-354],[284,0.0,-354],
+[296,0.15,-354],[304,0.2,-354],[310,0.2,-354]
+];
 const SPURS=[
 [[256,-21.6,-382],[254,-21,-374],[252,-19.5,-366],[252,-17.5,-358],[252,-16,-350],[252,-15,-342],[254,-14.6,-334]],
 [[288,-21,-381],[286,-23,-372],[284,-25.5,-360],[282,-27.5,-348],[282,-28.6,-336],[282,-29,-324],[282,-29.2,-314],[284,-29,-306]],
@@ -2897,10 +2906,59 @@ window.__ugFloor=p=>{if(p.x<UB.x0||p.x>UB.x1||p.z<UB.z0||p.z>UB.z1)return null;c
 window.__ugIn=p=>{if(p.x<UB.x0||p.x>UB.x1||p.z<UB.z0||p.z>UB.z1)return false;let r=false;
  near9(p,u=>{if(r||u.cut)return;const dx=u.x-p.x,dz=u.z-p.z;if(dx*dx+dz*dz<18&&p.y>u.y-1.5&&p.y<u.y+TH+1)r=true;});return r;};
 {const _nn=nxNear;nxNear=p=>_nn(p)||(p.x>UB.x0&&p.x<UB.x1&&p.z>UB.z0&&p.z<UB.z1);}
-/* cut the ground away over the open cut (pixel exact), no water or snow layer inside it */
-const clip=m=>{m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWP=(modelMatrix*vec4(transformed,1.0)).xyz;');
- sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('void main() {','void main() {\nif(vWP.x>'+CX0.toFixed(1)+'&&vWP.x<'+CX1.toFixed(1)+'&&abs(vWP.z-('+ZC.toFixed(1)+'))<'+CHW.toFixed(1)+')discard;');};m.needsUpdate=true;};
-clip(terrain.material);clip(waterMat);if(window.__landMesh)clip(window.__landMesh.material);
+/* surface open-cut removed – no terrain hole is cut any more */
+/* (old clip disabled so the glacier surface stays continuous except at the designed wooden portals) */
+
+/* ===== SNOWY WOODEN MINE PORTALS (surface exits only) ===== */
+(function makePortals(){
+  const wood=glM.wood||new T.MeshPhongMaterial({color:0x6a4a2a,shininess:10});
+  const rock=glM.rock2||new T.MeshPhongMaterial({color:0x5d7686,shininess:12,flatShading:true});
+  const snow=new T.MeshPhongMaterial({color:0xe8f0f8,shininess:8});
+  const dark=new T.MeshBasicMaterial({color:0x040810});
+  function portal(px,pz,yaw,label){
+    const g=new T.Group();g.position.set(px,NY,pz);g.rotation.y=yaw;
+    // timber frame (inspired by classic mine entrance)
+    Bx(g,5.2,.55,.55,wood,0,2.6,0);
+    Bx(g,.55,3.4,.55,wood,-2.3,1.4,0);
+    Bx(g,.55,3.4,.55,wood,2.3,1.4,0);
+    // side planks
+    for(let i=0;i<4;i++){
+      Bx(g,.12,2.8,.4,wood,-2.0,.9,-.3-i*.35);
+      Bx(g,.12,2.8,.4,wood,2.0,.9,-.3-i*.35);
+    }
+    // dark tunnel mouth
+    const mouth=new T.Mesh(new T.BoxGeometry(4.2,3.0,.8),dark);
+    mouth.position.set(0,1.3,-.6);g.add(mouth);
+    // snowy rock face around the portal
+    for(let i=0;i<8;i++){
+      const r=new T.Mesh(new T.DodecahedronGeometry(.7+Math.random()*.5,0),rock);
+      r.position.set((Math.random()-.5)*7, Math.random()*1.2, .8+Math.random()*1.5);
+      r.scale.y=.6+Math.random()*.5;g.add(r);
+    }
+    // snow drifts
+    for(let i=0;i<6;i++){
+      const s=new T.Mesh(new T.SphereGeometry(.5+Math.random()*.4,6,4),snow);
+      s.position.set((Math.random()-.5)*6, .15, 1.2+Math.random()*2);
+      s.scale.set(1.4, .35, 1.1);g.add(s);
+    }
+    // short surface track stubs leading into the portal
+    for(let t=0;t<5;t++){
+      const y=-.05; const z=1.4+t*.55;
+      Bx(g,.12,.08,2.4,new T.MeshPhongMaterial({color:0x4a5058}),0,y,z);
+      Bx(g,1.1,.06,.18,wood,-.55,y-.02,z);
+      Bx(g,1.1,.06,.18,wood,.55,y-.02,z);
+    }
+    glG.add(g);
+    if(label){
+      const t=document.createElement('div'); // not used, just marker
+    }
+  }
+  // Portal A – re-entry near original mine building (x~310)
+  portal(310,-354,0,'mine-reentry');
+  // Portal B – secondary surface exit on the far side of the oval
+  portal(236,-354,Math.PI,'far-portal');
+})();
+
 /* ----- rolling stock ----- */
 const stl=PM(0x23282c,{shininess:50}),blk=PM(0x121518,{shininess:35}),gry=PM(0x6d767d,{shininess:30}),slv=PM(0xb8c2c8,{shininess:90});
 const WH=[];
