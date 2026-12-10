@@ -1919,30 +1919,36 @@ const D=[
   bx(g,null,.1,.12,2.8,rail,-.45,.14,0);bx(g,null,.1,.12,2.8,rail,.45,.14,0);
 },{sec:'Railway',mode:'ground',bx:[1.2,.25,2.8]}],
 ['Rail Curve',0,0,{scrap:2,titanium:1},g=>{
-  /* smooth 90° curve matching reference photo */
-  const rail=new PH({color:0x9aa4ac,shininess:80,specular:0xd0dce8}),tie=new PH({color:0x6b5340,shininess:12}),bolt=new PH({color:0x3a4048,shininess:40});
-  const R=2.4,n=14;
-  for(let i=0;i<=n;i++){
-    const a=i/n*(Math.PI/2),c=Math.cos(a),s=Math.sin(a);
-    const cx=s*R,cz=c*R-R;
-    /* wooden sleeper */
-    const t=bx(g,null,1.25,.07,.2,tie,cx,.035,cz);t.rotation.y=-a;
-    /* rails */
-    const lx=cx-0.48*c,lz=cz-0.48*s, rx=cx+0.48*c,rz=cz+0.48*s;
-    if(i<n){
-      const a2=(i+1)/n*(Math.PI/2),c2=Math.cos(a2),s2=Math.sin(a2);
-      const cx2=s2*R,cz2=c2*R-R;
-      const lx2=cx2-0.48*c2,lz2=cz2-0.48*s2, rx2=cx2+0.48*c2,rz2=cz2+0.48*s2;
-      const mid=(a+a2)/2,len=Math.hypot(lx2-lx,lz2-lz)+.02;
-      const rl=bx(g,null,.08,.1,len,rail,(lx+lx2)/2,.12,(lz+lz2)/2);rl.rotation.y=-mid;
-      const rr=bx(g,null,.08,.1,len,rail,(rx+rx2)/2,.12,(rz+rz2)/2);rr.rotation.y=-mid;
+  /* continuous 90° curve – silver rails, dark wood ties, clip plates like the reference */
+  const railM=new PH({color:0xb8c0c8,shininess:95,specular:0xffffff}),
+        tieM=new PH({color:0x5c4634,shininess:8}),
+        clipM=new PH({color:0x3a424a,shininess:50});
+  const R=2.55, nTies=16, gauge=0.96;
+  for(let i=0;i<=nTies;i++){
+    const a=i/nTies*(Math.PI/2), c=Math.cos(a), s=Math.sin(a);
+    const cx=s*R, cz=c*R-R;
+    /* sleeper perpendicular to curve */
+    const tie=bx(g,null,1.28,.06,.18,tieM,cx,.03,cz);tie.rotation.y=-a;
+    /* clip plates under each rail */
+    bx(g,null,.14,.035,.12,clipM,cx-gauge/2*c,.075,cz-gauge/2*s).rotation.y=-a;
+    bx(g,null,.14,.035,.12,clipM,cx+gauge/2*c,.075,cz+gauge/2*s).rotation.y=-a;
+  }
+  /* continuous rail segments */
+  const nSeg=24;
+  for(let i=0;i<nSeg;i++){
+    const a0=i/nSeg*(Math.PI/2), a1=(i+1)/nSeg*(Math.PI/2);
+    const mid=(a0+a1)/2, c0=Math.cos(a0),s0=Math.sin(a0), c1=Math.cos(a1),s1=Math.sin(a1);
+    const cm=Math.cos(mid),sm=Math.sin(mid);
+    for(const side of[-1,1]){
+      const x0=(s0*R)+side*(gauge/2)*c0, z0=(c0*R-R)+side*(gauge/2)*s0;
+      const x1=(s1*R)+side*(gauge/2)*c1, z1=(c1*R-R)+side*(gauge/2)*s1;
+      const len=Math.hypot(x1-x0,z1-z0)+0.02;
+      const seg=bx(g,null,.07,.09,len,railM,(x0+x1)/2,.11,(z0+z1)/2);
+      seg.rotation.y=-mid;
     }
-    /* clip plates */
-    bx(g,null,.16,.04,.12,bolt,lx,.09,lz).rotation.y=-a;
-    bx(g,null,.16,.04,.12,bolt,rx,.09,rz).rotation.y=-a;
   }
   g.userData.rail='curve';
-},{mode:'ground',bx:[2.6,.25,2.6]}],
+},{mode:'ground',bx:[2.8,.25,2.8]}],
 ['Rail Switch',0,0,{scrap:3,titanium:2},g=>{
   /* Y-switch matching reference: straight through + left diverging curve */
   const rail=new PH({color:0x8a949c,shininess:75,specular:0xc8d4e0}),tie=new PH({color:0x6b5340,shininess:12}),frog=new PH({color:0x4a5058,shininess:50});
@@ -2007,44 +2013,68 @@ const D=[
   g.userData.train='loco';g.userData.drive=1;g.userData.couple=2.1;
 },{mode:'ground',bx:[1.9,2.2,4.2]}],
 ['Sleeper Car',0,0,{scrap:5,titanium:2,copper:1},g=>{
-  /* tiny-home style sleeper: bed / stove-kitchen / bathroom */
-  const shell=new PH({color:0x4a5560,shininess:35}),wood=new PH({color:0xc4a574,shininess:20}),cream=new PH({color:0xe8e0d4,shininess:15});
-  const white=new PH({color:0xf0f0f0,shininess:25}),dk=new PH({color:0x2a3036,shininess:30}),stove=new PH({color:0x1a1a1a,shininess:40});
-  /* exterior body */
-  bx(g,null,2.2,2.0,5.2,shell,0,1.15,0);
-  bx(g,null,2.25,.12,5.3,dk,0,2.2,0);
-  /* side door (animated) */
-  const door=bx(g,null,.08,1.5,1.0,shell,1.12,.95,-1.2);
+  /* tiny-home sleeper matching reference: bedroom | living+stove | kitchen | bath */
+  const shell=new PH({color:0x4a5a52,shininess:30}), /* muted green exterior */
+        wood=new PH({color:0xc4a06a,shininess:18}),
+        cream=new PH({color:0xeee6d8,shininess:12}),
+        white=new PH({color:0xf5f5f5,shininess:20}),
+        dk=new PH({color:0x2a3036,shininess:25}),
+        stove=new PH({color:0x1a1a1a,shininess:40}),
+        glass=new PH({color:0xa8d0e0,transparent:true,opacity:.35,shininess:80});
+  const L=5.6, W=2.3, H=2.15;
+  /* exterior shell */
+  bx(g,null,W,H,L,shell,0,H/2+.15,0);
+  bx(g,null,W+.08,.1,L+.08,dk,0,H+.15,0); /* roof edge */
+  /* rounded nose hints */
+  bx(g,null,W-.15,H-.2,.35,shell,0,H/2+.15,-L/2+.1);
+  bx(g,null,W-.15,H-.2,.35,shell,0,H/2+.15,L/2-.1);
+  /* exterior side door (animated) */
+  const door=bx(g,null,.07,1.55,1.05,shell,W/2+.01,.9,-1.4);
   door.name='carDoor';g.userData.door=door;g.userData.doorOpen=0;
-  /* windows */
-  const win=new PH({color:0xa8d4e8,transparent:true,opacity:.4,shininess:90});
-  bx(g,null,.04,.55,.9,win,1.12,1.4,.6);bx(g,null,.04,.55,.9,win,-1.12,1.4,.6);
-  bx(g,null,.04,.55,.7,win,1.12,1.4,1.8);bx(g,null,.04,.55,.7,win,-1.12,1.4,-2.0);
-  /* INTERIOR layout (visible through windows / when door open) */
-  /* bedroom (rear) */
-  bx(g,null,1.9,.08,1.6,wood,0,.35,-1.8);
-  bx(g,null,1.6,.25,1.1,white,0,.5,-1.85); /* mattress */
-  bx(g,null,.5,.12,.35,cream,-.4,.7,-2.2);bx(g,null,.5,.12,.35,cream,.4,.7,-2.2); /* pillows */
-  /* living / stove */
-  bx(g,null,1.9,.08,1.5,wood,0,.35,-.2);
-  const st=bx(g,null,.5,.7,.5,stove,-.7,.75,-.3);
-  add(g,new T.CylinderGeometry(.08,.1,1.4,8),dk,-.7,1.8,-.3); /* chimney */
-  bx(g,null,.7,.5,.45,cream,.6,.65,-.15); /* cabinet */
-  /* kitchen */
-  bx(g,null,1.9,.08,1.3,wood,0,.35,1.2);
-  bx(g,null,.9,.45,.5,cream,0,.6,1.15); /* counter */
-  bx(g,null,.25,.08,.25,dk,-.25,.85,1.15); /* sink */
-  bx(g,null,.35,.05,.3,dk,.25,.85,1.25); /* stove top */
-  /* bathroom (front) */
-  bx(g,null,1.9,.08,1.0,wood,0,.35,2.3);
-  bx(g,null,.35,.45,.4,white,.55,.6,2.35); /* toilet */
-  bx(g,null,.4,.35,.15,cream,-.5,.55,2.4); /* sink */
-  /* wheels */
-  for(const z of[-1.8,1.8])for(const x of[-.85,.85]){
-    const w=add(g,new T.CylinderGeometry(.28,.28,.14,12),dk,x,.28,z);w.rotation.z=Math.PI/2;
+  /* door window panes */
+  bx(g,null,.02,.35,.35,glass,W/2+.05,1.2,-1.55);bx(g,null,.02,.35,.35,glass,W/2+.05,1.2,-1.25);
+  /* steps */
+  bx(g,null,.55,.08,.4,dk,W/2+.35,.08,-1.4);
+  bx(g,null,.45,.08,.35,dk,W/2+.3,.18,-1.4);
+  bx(g,null,.35,.08,.3,dk,W/2+.25,.28,-1.4);
+  /* windows along sides */
+  for(const z of[-2.0,-.3,1.0,2.2]){
+    bx(g,null,.03,.5,.7,glass,W/2+.02,1.35,z);
+    bx(g,null,.03,.5,.7,glass,-W/2-.02,1.35,z);
   }
-  g.userData.train='sleeper';g.userData.drive=1;g.userData.couple=2.7;g.userData.hasDoor=1;
-},{mode:'ground',bx:[2.4,2.3,5.4]}],
+  /* ===== INTERIOR (top-down layout from photo) ===== */
+  /* continuous wood floor */
+  bx(g,null,W-.15,.06,L-.2,wood,0,.28,0);
+  /* partition walls (cream) */
+  bx(g,null,W-.2,1.7,.06,cream,0,1.15,-1.55); /* bed | living */
+  bx(g,null,W-.2,1.7,.06,cream,0,1.15,.55);   /* living | kitchen */
+  bx(g,null,W-.2,1.7,.06,cream,0,1.15,1.85);  /* kitchen | bath */
+  /* -- BEDROOM (rear, -z) -- */
+  bx(g,null,1.85,.2,1.55,white,0,.45,-2.25); /* mattress */
+  bx(g,null,.45,.1,.3,cream,-.45,.6,-2.7);bx(g,null,.45,.1,.3,cream,.45,.6,-2.7); /* pillows */
+  bx(g,null,.15,1.1,.5,dk,-.95,1.0,-2.0); /* shelf */
+  /* -- LIVING / STOVE -- */
+  const stv=bx(g,null,.55,.65,.55,stove,-.75,.65,-.5);
+  add(g,new T.CylinderGeometry(.07,.09,1.5,8),dk,-.75,1.9,-.5); /* chimney through roof */
+  bx(g,null,.7,.55,.45,cream,.65,.6,-.3); /* cabinet */
+  bx(g,null,.65,.08,.4,wood,.65,.9,-.3); /* counter top */
+  /* -- KITCHEN -- */
+  bx(g,null,1.9,.5,.55,cream,0,.55,1.15); /* long counter */
+  bx(g,null,.28,.08,.28,dk,-.5,.82,1.15); /* sink basin */
+  bx(g,null,.4,.05,.35,dk,.35,.82,1.2); /* cooktop */
+  bx(g,null,.02,.02,.02,new PH({color:0x333333}),.25,.88,1.15); /* burners hint */
+  bx(g,null,.02,.02,.02,new PH({color:0x333333}),.45,.88,1.15);
+  bx(g,null,.7,.7,.4,cream,.7,1.0,1.4); /* upper cabinets */
+  /* -- BATHROOM (front) -- */
+  bx(g,null,.4,.5,.45,white,.65,.55,2.35); /* toilet */
+  bx(g,null,.35,.35,.2,cream,-.55,.5,2.35); /* sink */
+  bx(g,null,.7,1.2,.04,glass,0,1.0,2.55); /* shower glass */
+  /* wheels */
+  for(const z of[-2.0,2.0])for(const x of[-.9,.9]){
+    const w=add(g,new T.CylinderGeometry(.3,.3,.16,12),dk,x,.3,z);w.rotation.z=Math.PI/2;
+  }
+  g.userData.train='sleeper';g.userData.drive=0;g.userData.couple=2.9;g.userData.hasDoor=1;
+},{mode:'ground',bx:[2.5,2.4,5.8]}],
 ['Multipurpose Car',0,0,{scrap:4,titanium:2,copper:1},g=>{
   /* sci-fi metro style: grey/orange, side hatch door, interior seats */
   const body=new PH({color:0xc8d0d6,shininess:55,specular:0xffffff}),dk=new PH({color:0x2a3038,shininess:40});
@@ -2081,7 +2111,7 @@ const D=[
   /* roof pods */
   add(g,new T.CylinderGeometry(.25,.3,.35,10),dk,-.5,2.3,.5);
   add(g,new T.CylinderGeometry(.25,.3,.35,10),dk,.5,2.3,-.5);
-  g.userData.train='multi';g.userData.drive=1;g.userData.couple=2.5;g.userData.hasDoor=1;
+  g.userData.train='multi';g.userData.drive=0;g.userData.couple=2.5;g.userData.hasDoor=1;
 },{mode:'ground',bx:[2.2,2.4,4.8]}]
 ];
 const DM={wh:new PH({color:0xe4eaee,shininess:60,specular:0x8899aa}),gr:new PH({color:0x8a949c,shininess:50}),dk:new PH({color:0x1e252b,shininess:35}),nv:new PH({color:0x1f2a3a,shininess:40}),bl:new PH({color:0x2e6aa6,shininess:70,specular:0x9bbcff}),yl:new PH({color:0xe8b820,shininess:50}),or:new PH({color:0xe0702a,shininess:40}),rd:new PH({color:0xb83a2a}),soil:new PH({color:0x5a4430}),sol:new PH({color:0x1f4fa8,shininess:90,specular:0x88aaff,emissive:0x0a1f4a}),cy:new T.MeshBasicMaterial({color:0x4ad8ff}),gn:new T.MeshBasicMaterial({color:0x6ff0c0}),lt:new T.MeshBasicMaterial({color:0xfff0c0})},
@@ -3363,11 +3393,12 @@ window.__unregTrain=e=>{
     /* prefer original mine loco if nearby */
     if(_oldTrainUse){const o=_oldTrainUse();if(o)return o;}
     const t=nearestTrain();
-    if(t&&t.drive){
-      const acts=[];
-      if(t.hasDoor)return{l:'Board '+(t.type==='sleeper'?'sleeper':t.type==='multi'?'multipurpose car':t.type)+' · F door',a:()=>boardT(t)};
-      return{l:'Board '+(t.type==='mining'?'mining loco':t.type==='loco'?'train loco':t.type),a:()=>boardT(t)};
+    if(!t)return null;
+    if(t.drive){
+      return{l:'Board '+(t.type==='mining'?'mining loco':t.type==='loco'?'train loco':'locomotive')+' · W/S drive',a:()=>boardT(t)};
     }
+    /* cars: door only, not driveable */
+    if(t.hasDoor)return{l:(t.type==='sleeper'?'Sleeper':'Car')+' · F open/close door',a:()=>toggleDoor(t)};
     return null;
   };
   /* door key F when near a car with door or while riding */
