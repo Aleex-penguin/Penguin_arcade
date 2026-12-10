@@ -1914,66 +1914,88 @@ const D=[
 ['Large Support Beam',0,0,{scrap:5,copper:2},g=>buildSupport(g,supParams(10)),{mode:'support',len:10}],
 /* ---- Railway / Mining track pieces (placeable on ground / ice) ---- */
 ['Rail Straight',0,0,{scrap:2,titanium:1},g=>{
-  const rail=new PH({color:0x8a96a0,shininess:70,specular:0xc0d0dc}),tie=new PH({color:0x6a4a2a,shininess:10});
-  for(let i=-2;i<=2;i++)bx(g,null,1.15,.08,.22,tie,0,.04,i*.55);
-  bx(g,null,.1,.12,2.8,rail,-.45,.14,0);bx(g,null,.1,.12,2.8,rail,.45,.14,0);
-},{sec:'Railway',mode:'ground',bx:[1.2,.25,2.8]}],
+  /* same style as Borealis mine track: steel rails + dark wood ties */
+  const rail=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80}),
+        tie=new PH({color:0x6a4420,shininess:8});
+  for(let i=-2;i<=2;i++)bx(g,null,1.5,.1,.3,tie,0,.05,i*.55);
+  bx(g,null,.14,.14,2.9,rail,-.45,.14,0);
+  bx(g,null,.14,.14,2.9,rail,.45,.14,0);
+  g.userData.rail='straight';g.userData.railLen=2.8;
+},{sec:'Railway',mode:'ground',bx:[1.6,.3,3.0],slope:1}],
 ['Rail Curve',0,0,{scrap:2,titanium:1},g=>{
-  /* continuous 90° curve – silver rails, dark wood ties, clip plates like the reference */
-  const railM=new PH({color:0xb8c0c8,shininess:95,specular:0xffffff}),
-        tieM=new PH({color:0x5c4634,shininess:8}),
-        clipM=new PH({color:0x3a424a,shininess:50});
-  const R=2.55, nTies=16, gauge=0.96;
+  /* 90° curve using the same rail/tie proportions as the mine */
+  const rail=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80}),
+        tie=new PH({color:0x6a4420,shininess:8});
+  const R=2.5, nTies=14, gauge=0.9;
   for(let i=0;i<=nTies;i++){
     const a=i/nTies*(Math.PI/2), c=Math.cos(a), s=Math.sin(a);
     const cx=s*R, cz=c*R-R;
-    /* sleeper perpendicular to curve */
-    const tie=bx(g,null,1.28,.06,.18,tieM,cx,.03,cz);tie.rotation.y=-a;
-    /* clip plates under each rail */
-    bx(g,null,.14,.035,.12,clipM,cx-gauge/2*c,.075,cz-gauge/2*s).rotation.y=-a;
-    bx(g,null,.14,.035,.12,clipM,cx+gauge/2*c,.075,cz+gauge/2*s).rotation.y=-a;
+    const t=bx(g,null,1.5,.1,.3,tie,cx,.05,cz);t.rotation.y=-a;
   }
-  /* continuous rail segments */
-  const nSeg=24;
+  const nSeg=20;
   for(let i=0;i<nSeg;i++){
-    const a0=i/nSeg*(Math.PI/2), a1=(i+1)/nSeg*(Math.PI/2);
-    const mid=(a0+a1)/2, c0=Math.cos(a0),s0=Math.sin(a0), c1=Math.cos(a1),s1=Math.sin(a1);
-    const cm=Math.cos(mid),sm=Math.sin(mid);
+    const a0=i/nSeg*(Math.PI/2), a1=(i+1)/nSeg*(Math.PI/2), mid=(a0+a1)/2;
+    const c0=Math.cos(a0),s0=Math.sin(a0), c1=Math.cos(a1),s1=Math.sin(a1);
     for(const side of[-1,1]){
-      const x0=(s0*R)+side*(gauge/2)*c0, z0=(c0*R-R)+side*(gauge/2)*s0;
-      const x1=(s1*R)+side*(gauge/2)*c1, z1=(c1*R-R)+side*(gauge/2)*s1;
-      const len=Math.hypot(x1-x0,z1-z0)+0.02;
-      const seg=bx(g,null,.07,.09,len,railM,(x0+x1)/2,.11,(z0+z1)/2);
+      const x0=s0*R+side*(gauge/2)*c0, z0=c0*R-R+side*(gauge/2)*s0;
+      const x1=s1*R+side*(gauge/2)*c1, z1=c1*R-R+side*(gauge/2)*s1;
+      const len=Math.hypot(x1-x0,z1-z0)+.02;
+      const seg=bx(g,null,.14,.14,len,rail,(x0+x1)/2,.14,(z0+z1)/2);
       seg.rotation.y=-mid;
     }
   }
-  g.userData.rail='curve';
-},{mode:'ground',bx:[2.8,.25,2.8]}],
+  g.userData.rail='curve';g.userData.railLen=2.5;
+},{mode:'ground',bx:[2.8,.3,2.8],slope:1}],
 ['Rail Switch',0,0,{scrap:3,titanium:2},g=>{
-  /* Y-switch matching reference: straight through + left diverging curve */
-  const rail=new PH({color:0x8a949c,shininess:75,specular:0xc8d4e0}),tie=new PH({color:0x6b5340,shininess:12}),frog=new PH({color:0x4a5058,shininess:50});
-  /* straight section ties + rails */
-  for(let i=-3;i<=4;i++)bx(g,null,1.2,.07,.18,tie,0,.035,i*.5);
-  bx(g,null,.08,.1,4.2,rail,-.48,.12,0.25);bx(g,null,.08,.1,4.2,rail,.48,.12,0.25);
-  /* diverging curve to the left (negative X) */
-  const R=2.6,n=10;
+  /* Y-switch, mine track materials */
+  const rail=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80}),
+        tie=new PH({color:0x6a4420,shininess:8}),
+        frog=new PH({color:0x4a5058,shininess:50});
+  for(let i=-3;i<=4;i++)bx(g,null,1.5,.1,.3,tie,0,.05,i*.5);
+  bx(g,null,.14,.14,4.2,rail,-.45,.14,.25);
+  bx(g,null,.14,.14,4.2,rail,.45,.14,.25);
+  const R=2.6, n=10;
   for(let i=0;i<=n;i++){
-    const a=i/n*(Math.PI/2.4),c=Math.cos(a),s=Math.sin(a);
-    const cx=-s*R,cz=1.2+c*R-R;
-    const t=bx(g,null,1.15,.07,.18,tie,cx,.035,cz);t.rotation.y=a;
+    const a=i/n*(Math.PI/2.4), c=Math.cos(a), s=Math.sin(a);
+    const cx=-s*R, cz=1.2+c*R-R;
+    const t=bx(g,null,1.5,.1,.3,tie,cx,.05,cz);t.rotation.y=a;
     if(i<n){
-      const a2=(i+1)/n*(Math.PI/2.4),c2=Math.cos(a2),s2=Math.sin(a2);
-      const cx2=-s2*R,cz2=1.2+c2*R-R;
-      const mid=(a+a2)/2,len=Math.hypot(cx2-cx,cz2-cz)+.02;
-      const rl=bx(g,null,.08,.1,len,rail,cx-0.45*c,.12,cz-0.45*s);rl.rotation.y=mid;
-      const rr=bx(g,null,.08,.1,len,rail,cx+0.45*c,.12,cz+0.45*s);rr.rotation.y=mid;
+      const a2=(i+1)/n*(Math.PI/2.4), c2=Math.cos(a2), s2=Math.sin(a2);
+      const cx2=-s2*R, cz2=1.2+c2*R-R, mid=(a+a2)/2;
+      const len=Math.hypot(cx2-cx,cz2-cz)+.02;
+      const rl=bx(g,null,.14,.14,len,rail,cx-0.45*c,.14,cz-0.45*s);rl.rotation.y=mid;
+      const rr=bx(g,null,.14,.14,len,rail,cx+0.45*c,.14,cz+0.45*s);rr.rotation.y=mid;
     }
   }
-  /* frog / crossing plate */
   bx(g,null,.7,.06,.5,frog,0,.08,0.9);
-  bx(g,null,.3,.08,.15,frog,-.2,.1,1.3);
-  g.userData.rail='switch';
-},{mode:'ground',bx:[3.0,.25,4.2]}],
+  g.userData.rail='switch';g.userData.railLen=4.0;
+},{mode:'ground',bx:[3.0,.3,4.2],slope:1}],
+['Rail Incline',0,0,{scrap:2,titanium:1},g=>{
+  /* straight track pre-pitched ~12° up (use Rotate to face the climb) */
+  const rail=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80}),
+        tie=new PH({color:0x6a4420,shininess:8});
+  const pitch=0.22; /* ~12.5° */
+  for(let i=-3;i<=3;i++){
+    const z=i*.55, y=.05+z*Math.sin(pitch);
+    bx(g,null,1.5,.1,.3,tie,0,y,z);
+  }
+  const rl=bx(g,null,.14,.14,3.5,rail,-.45,.14,0);rl.rotation.x=-pitch;
+  const rr=bx(g,null,.14,.14,3.5,rail,.45,.14,0);rr.rotation.x=-pitch;
+  g.userData.rail='incline';g.userData.railLen=3.5;g.userData.fixedPitch=pitch;
+},{mode:'ground',bx:[1.6,.8,3.6],slope:1}],
+['Rail Decline',0,0,{scrap:2,titanium:1},g=>{
+  /* straight track pre-pitched ~12° down */
+  const rail=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80}),
+        tie=new PH({color:0x6a4420,shininess:8});
+  const pitch=-0.22;
+  for(let i=-3;i<=3;i++){
+    const z=i*.55, y=.05+z*Math.sin(pitch);
+    bx(g,null,1.5,.1,.3,tie,0,y,z);
+  }
+  const rl=bx(g,null,.14,.14,3.5,rail,-.45,.14,0);rl.rotation.x=-pitch;
+  const rr=bx(g,null,.14,.14,3.5,rail,.45,.14,0);rr.rotation.x=-pitch;
+  g.userData.rail='decline';g.userData.railLen=3.5;g.userData.fixedPitch=pitch;
+},{mode:'ground',bx:[1.6,.8,3.6],slope:1}],
 ['Rail Bridge',0,0,{scrap:4,titanium:2,copper:1},g=>{
   const rail=new PH({color:0x8a96a0,shininess:70}),tie=new PH({color:0x6a4a2a,shininess:10}),steel=new PH({color:0x4a5560,shininess:40});
   bx(g,null,2.4,.15,4,steel,0,.5,0);
@@ -2441,7 +2463,14 @@ function place(){
 const decor=[],DLP=[0,1].map(()=>{const l=new T.PointLight(0xfff2d0,0,16,2);scene.add(l);return l;});let decTgt=null,dlT=0;
 function addDecor(i,x,y,z,ry,ex){const o=D[i][5];let sup=null;
  if(o.mode==='support'){if(ex&&ex.hs&&ex.L===o.len)sup={L:ex.L,hs:ex.hs.slice(),es:(ex.es||[]).slice()};else{const c=supHeights(x,y,z,ry,o.len);sup={L:c.L,hs:c.hs,es:c.es};}SUPH=sup;}
- const m=make(i),e={i,x,y,z,ry,m,box:null,boxes:null,sup,cd:0};m.position.set(x,y,z);m.rotation.y=ry;scene.add(m);
+ const m=make(i),e={i,x,y,z,ry,m,box:null,boxes:null,sup,cd:0,rx:0};m.position.set(x,y,z);m.rotation.y=ry;
+ if(ex&&ex.rx!=null){m.rotation.x=ex.rx;e.rx=ex.rx;}
+ else if(o.slope||(String(D[i][0]).indexOf('Rail')===0)){
+   const half=(o.bx?o.bx[2]:2.8)*0.4, fx=-Math.sin(ry), fz=-Math.cos(ry);
+   const yF=groundY(x+fx*half,z+fz*half), yB=groundY(x-fx*half,z-fz*half);
+   const rx=Math.atan2(yB-yF, half*2);m.rotation.x=rx;e.rx=rx;m.position.y=(yF+yB)*0.5;e.y=m.position.y;
+ }
+ scene.add(m);
  if(sup)e.boxes=supBoxes(x,y,z,ry,sup);
  else if(o.bx){const q=Math.round(ry/(pi/2))&1,w=q?o.bx[2]:o.bx[0],d=q?o.bx[0]:o.bx[2];e.box={x0:x-w/2,x1:x+w/2,y0:y,y1:y+o.bx[1],z0:z-d/2,z1:z+d/2};}
  decor.push(e);
@@ -2484,13 +2513,23 @@ function decorTarget(){
  else if(g){p=g.p;p.x=Math.round(p.x*2)/2;p.z=Math.round(p.z*2)/2;p.y=groundY(p.x,p.z);}
  else{res.why='Aim at the ground';return res;}
  res.p=p;res.ry=q4;
+ /* slope pitch for railway pieces so tracks follow inclines/declines */
+ if(o.slope||(o.mode==='ground'&&D[sel][0]&&String(D[sel][0]).indexOf('Rail')===0)){
+   const half=(D[sel][5].bx?D[sel][5].bx[2]:2.8)*0.4;
+   const fx=-Math.sin(q4), fz=-Math.cos(q4);
+   const yF=groundY(p.x+fx*half,p.z+fz*half), yB=groundY(p.x-fx*half,p.z-fz*half);
+   res.rx=Math.atan2(yB-yF, half*2);
+   /* average height so the piece sits on the slope */
+   p.y=(yF+yB)*0.5;
+   res.p=p;
+ }
  if(isDry(new T.Vector3(p.x,p.y+1,p.z)))res.why='Exterior item — place it outside';else res.ok=true;
  return res;}
 function placeDecor(){
  const t=decTgt;if(!t||!t.p||!t.ok){toast(t&&t.why?t.why:'Cannot place here','w');return false;}
  if(!can(sel)){toast('Need more materials','w');return false;}
  if(!creative)for(const k in D[sel][3])inv[k]-=D[sel][3][k];
- addDecor(sel,t.p.x,t.p.y,t.p.z,t.ry,t.sup);
+ addDecor(sel,t.p.x,t.p.y,t.p.z,t.ry,t.sup||{rx:t.rx});
  toast('Placed: '+D[sel][0],'a');blip(640,.2);refresh();saveDirty=true;saveGame(true);return true;}
 function updDecorLights(dt){dlT-=dt;if(dlT>0)return;dlT=.35;
  const c=decor.filter(o=>D[o.i][5].lit).map(o=>({o,d:Math.hypot(o.x-cam.position.x,o.y-cam.position.y,o.z-cam.position.z)})).sort((a,b)=>a.d-b.d);
@@ -3538,7 +3577,7 @@ let lt=performance.now(),inH=false;
   if(building&&ghost&&state==='play'){
     if(D[sel][5]){
       const t=decorTarget();decTgt=t;if(t.sup)updSupGhost(t.sup);ghost.visible=!!t.p;
-      if(t.p){ghost.position.copy(t.p);ghost.rotation.y=t.ry;}
+      if(t.p){ghost.position.copy(t.p);ghost.rotation.y=t.ry;ghost.rotation.x=t.rx||0;}
       ghostOK=!!t.ok&&can(sel);
     }else if(isInterior(sel)){
       ghost.visible=true;
