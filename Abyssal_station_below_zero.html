@@ -1914,109 +1914,171 @@ const D=[
 ['Large Support Beam',0,0,{scrap:5,copper:2},g=>buildSupport(g,supParams(10)),{mode:'support',len:10}],
 /* ---- Railway / Mining track pieces (placeable on ground / ice) ---- */
 ['Rail Straight',0,0,{scrap:2,titanium:1},g=>{
-  /* same style as Borealis mine track: steel rails + dark wood ties */
   const rail=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80}),
         tie=new PH({color:0x6a4420,shininess:8});
-  for(let i=-2;i<=2;i++)bx(g,null,1.5,.1,.3,tie,0,.05,i*.55);
-  bx(g,null,.14,.14,2.9,rail,-.45,.14,0);
-  bx(g,null,.14,.14,2.9,rail,.45,.14,0);
-  g.userData.rail='straight';g.userData.railLen=2.8;
-},{sec:'Railway',mode:'ground',bx:[1.6,.3,3.0],slope:1}],
+  const L=2.8;
+  for(let i=-2;i<=2;i++){const t=new T.Mesh(new T.BoxGeometry(1.5,.1,.3),tie);t.position.set(0,.05,i*.55);g.add(t);}
+  for(const x of[-.45,.45]){const r=new T.Mesh(new T.BoxGeometry(.14,.14,L),rail);r.position.set(x,.14,0);g.add(r);}
+  g.userData.rail='straight';g.userData.railLen=L;
+  g.userData.nodes=[{x:0,y:0,z:L/2,yaw:0},{x:0,y:0,z:-L/2,yaw:Math.PI}];
+},{sec:'Railway',mode:'ground',bx:[1.6,.3,3.0],slope:1,rail:1,nodes:[{x:0,y:0,z:1.4,yaw:0},{x:0,y:0,z:-1.4,yaw:Math.PI}]}],
 ['Rail Curve',0,0,{scrap:2,titanium:1},g=>{
-  /* 90° curve: rails keep full gauge at both ends (offset along track normal, not radius mix-up) */
   const railM=new PH({color:0xb0b8c0,emissive:0x1a2028,shininess:90,specular:0xe8eef4}),
         tieM=new PH({color:0x5a4030,shininess:8}),
         clipM=new PH({color:0x3a444c,shininess:50});
   const R=2.4, gauge=0.9, nTie=12, nSeg=40;
   for(let i=0;i<=nTie;i++){
     const a=i/nTie*(Math.PI/2), s=Math.sin(a), c=Math.cos(a);
-    /* centerline */
     const cx=s*R, cz=c*R-R;
-    /* tangent = (c, -s), normal = (s, c)  — keeps gauge at both ends */
     const tie=new T.Mesh(new T.BoxGeometry(1.2,.06,.16),tieM);
     tie.position.set(cx,.03,cz);tie.rotation.y=-a;g.add(tie);
     for(const side of[-1,1]){
-      const lx=cx+side*(gauge/2)*s, lz=cz+side*(gauge/2)*c;
       const cl=new T.Mesh(new T.BoxGeometry(.14,.025,.1),clipM);
-      cl.position.set(lx,.065,lz);cl.rotation.y=-a;g.add(cl);
+      cl.position.set(cx+side*(gauge/2)*s,.065,cz+side*(gauge/2)*c);
+      cl.rotation.y=-a;g.add(cl);
     }
   }
   for(let i=0;i<nSeg;i++){
     const a0=i/nSeg*(Math.PI/2), a1=(i+1)/nSeg*(Math.PI/2), mid=(a0+a1)*.5;
     const s0=Math.sin(a0),c0=Math.cos(a0), s1=Math.sin(a1),c1=Math.cos(a1);
-    const sm=Math.sin(mid),cm=Math.cos(mid);
     for(const side of[-1,1]){
       const x0=s0*R+side*(gauge/2)*s0, z0=c0*R-R+side*(gauge/2)*c0;
       const x1=s1*R+side*(gauge/2)*s1, z1=c1*R-R+side*(gauge/2)*c1;
       const len=Math.hypot(x1-x0,z1-z0)+.02;
       const rail=new T.Mesh(new T.BoxGeometry(.1,.1,len),railM);
-      rail.position.set((x0+x1)*.5,.1,(z0+z1)*.5);
-      rail.rotation.y=-mid;
-      g.add(rail);
+      rail.position.set((x0+x1)*.5,.1,(z0+z1)*.5);rail.rotation.y=-mid;g.add(rail);
     }
   }
-  g.userData.rail='curve';g.userData.railLen=2.4;
-},{mode:'ground',bx:[2.7,.25,2.7],slope:1}],
+  /* nodes: start at a=0 (facing +z), end at a=pi/2 (facing +x) */
+  g.userData.rail='curve';g.userData.railLen=R;
+  g.userData.nodes=[
+    {x:0,y:0,z:0,yaw:0},
+    {x:R,y:0,z:-R,yaw:Math.PI/2}
+  ];
+},{mode:'ground',bx:[2.7,.25,2.7],slope:1,rail:1,nodes:[{x:0,y:0,z:0,yaw:0},{x:2.4,y:0,z:-2.4,yaw:Math.PI/2}]}],
 ['Rail Switch',0,0,{scrap:3,titanium:2},g=>{
-  /* Y-switch, mine track materials */
   const rail=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80}),
         tie=new PH({color:0x6a4420,shininess:8}),
         frog=new PH({color:0x4a5058,shininess:50});
-  for(let i=-3;i<=4;i++)bx(g,null,1.5,.1,.3,tie,0,.05,i*.5);
-  bx(g,null,.14,.14,4.2,rail,-.45,.14,.25);
-  bx(g,null,.14,.14,4.2,rail,.45,.14,.25);
+  for(let i=-3;i<=4;i++){const t=new T.Mesh(new T.BoxGeometry(1.5,.1,.3),tie);t.position.set(0,.05,i*.5);g.add(t);}
+  for(const x of[-.45,.45]){const r=new T.Mesh(new T.BoxGeometry(.14,.14,4.2),rail);r.position.set(x,.14,.25);g.add(r);}
   const R=2.6, n=10;
   for(let i=0;i<=n;i++){
     const a=i/n*(Math.PI/2.4), c=Math.cos(a), s=Math.sin(a);
     const cx=-s*R, cz=1.2+c*R-R;
-    const t=bx(g,null,1.5,.1,.3,tie,cx,.05,cz);t.rotation.y=a;
+    const t=new T.Mesh(new T.BoxGeometry(1.5,.1,.3),tie);t.position.set(cx,.05,cz);t.rotation.y=a;g.add(t);
     if(i<n){
       const a2=(i+1)/n*(Math.PI/2.4), c2=Math.cos(a2), s2=Math.sin(a2);
-      const cx2=-s2*R, cz2=1.2+c2*R-R, mid=(a+a2)/2;
-      const len=Math.hypot(cx2-cx,cz2-cz)+.02;
-      const rl=bx(g,null,.14,.14,len,rail,cx-0.45*c,.14,cz-0.45*s);rl.rotation.y=mid;
-      const rr=bx(g,null,.14,.14,len,rail,cx+0.45*c,.14,cz+0.45*s);rr.rotation.y=mid;
+      const cx2=-s2*R, cz2=1.2+c2*R-R, mid=(a+a2)/2, len=Math.hypot(cx2-cx,cz2-cz)+.02;
+      for(const side of[-1,1]){
+        const r=new T.Mesh(new T.BoxGeometry(.14,.14,len),rail);
+        r.position.set(cx+side*0.45*c,.14,cz+side*0.45*s);r.rotation.y=mid;g.add(r);
+      }
     }
   }
-  bx(g,null,.7,.06,.5,frog,0,.08,0.9);
-  g.userData.rail='switch';g.userData.railLen=4.0;
-},{mode:'ground',bx:[3.0,.3,4.2],slope:1}],
+  const f=new T.Mesh(new T.BoxGeometry(.7,.06,.5),frog);f.position.set(0,.08,.9);g.add(f);
+  g.userData.rail='switch';g.userData.railLen=4;
+  g.userData.nodes=[
+    {x:0,y:0,z:2.25,yaw:0},
+    {x:0,y:0,z:-1.75,yaw:Math.PI},
+    {x:-R,y:0,z:1.2,yaw:-Math.PI/2.4}
+  ];
+},{mode:'ground',bx:[3.0,.3,4.2],slope:1,rail:1}],
 ['Rail Incline',0,0,{scrap:2,titanium:1},g=>{
-  /* straight track pre-pitched ~12° up (use Rotate to face the climb) */
   const rail=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80}),
         tie=new PH({color:0x6a4420,shininess:8});
-  const pitch=0.22; /* ~12.5° */
+  const pitch=0.22, L=3.5;
   for(let i=-3;i<=3;i++){
     const z=i*.55, y=.05+z*Math.sin(pitch);
-    bx(g,null,1.5,.1,.3,tie,0,y,z);
+    const t=new T.Mesh(new T.BoxGeometry(1.5,.1,.3),tie);t.position.set(0,y,z);g.add(t);
   }
-  const rl=bx(g,null,.14,.14,3.5,rail,-.45,.14,0);rl.rotation.x=-pitch;
-  const rr=bx(g,null,.14,.14,3.5,rail,.45,.14,0);rr.rotation.x=-pitch;
-  g.userData.rail='incline';g.userData.railLen=3.5;g.userData.fixedPitch=pitch;
-},{mode:'ground',bx:[1.6,.8,3.6],slope:1}],
+  for(const x of[-.45,.45]){
+    const r=new T.Mesh(new T.BoxGeometry(.14,.14,L),rail);r.position.set(x,.14,0);r.rotation.x=-pitch;g.add(r);
+  }
+  const dy=Math.sin(pitch)*L*.5;
+  g.userData.rail='incline';g.userData.railLen=L;g.userData.fixedPitch=pitch;
+  g.userData.nodes=[{x:0,y:dy,z:L/2,yaw:0},{x:0,y:-dy,z:-L/2,yaw:Math.PI}];
+},{mode:'ground',bx:[1.6,.8,3.6],slope:1,rail:1}],
 ['Rail Decline',0,0,{scrap:2,titanium:1},g=>{
-  /* straight track pre-pitched ~12° down */
   const rail=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80}),
         tie=new PH({color:0x6a4420,shininess:8});
-  const pitch=-0.22;
+  const pitch=-0.22, L=3.5;
   for(let i=-3;i<=3;i++){
     const z=i*.55, y=.05+z*Math.sin(pitch);
-    bx(g,null,1.5,.1,.3,tie,0,y,z);
+    const t=new T.Mesh(new T.BoxGeometry(1.5,.1,.3),tie);t.position.set(0,y,z);g.add(t);
   }
-  const rl=bx(g,null,.14,.14,3.5,rail,-.45,.14,0);rl.rotation.x=-pitch;
-  const rr=bx(g,null,.14,.14,3.5,rail,.45,.14,0);rr.rotation.x=-pitch;
-  g.userData.rail='decline';g.userData.railLen=3.5;g.userData.fixedPitch=pitch;
-},{mode:'ground',bx:[1.6,.8,3.6],slope:1}],
+  for(const x of[-.45,.45]){
+    const r=new T.Mesh(new T.BoxGeometry(.14,.14,L),rail);r.position.set(x,.14,0);r.rotation.x=-pitch;g.add(r);
+  }
+  const dy=Math.sin(pitch)*L*.5;
+  g.userData.rail='decline';g.userData.railLen=L;g.userData.fixedPitch=pitch;
+  g.userData.nodes=[{x:0,y:dy,z:L/2,yaw:0},{x:0,y:-dy,z:-L/2,yaw:Math.PI}];
+},{mode:'ground',bx:[1.6,.8,3.6],slope:1,rail:1}],
 ['Rail Bridge',0,0,{scrap:4,titanium:2,copper:1},g=>{
-  const rail=new PH({color:0x8a96a0,shininess:70}),tie=new PH({color:0x6a4a2a,shininess:10}),steel=new PH({color:0x4a5560,shininess:40});
-  bx(g,null,2.4,.15,4,steel,0,.5,0);
-  for(let i=-3;i<=3;i++)bx(g,null,2.2,.08,.2,tie,0,.6,i*.55);
-  bx(g,null,.1,.12,4,rail,-.45,.7,0);bx(g,null,.1,.12,4,rail,.45,.7,0);
-  for(const s of[-1,1]){bx(g,null,.12,1.2,.12,steel,s*1.1,.9,1.6);bx(g,null,.12,1.2,.12,steel,s*1.1,.9,-1.6);
-    bx(g,null,.1,.1,3.4,steel,s*1.1,1.45,0);}
-  for(const z of[-1.7,1.7])for(const x of[-1.0,1.0])bx(g,null,.18,1.0,.18,steel,x,.0,z);
-  g.userData.rail='bridge';g.userData.stack=1;
-},{mode:'ground',bx:[2.5,1.6,4.2],slope:1,stack:1}],
+  /* length cycles with Rotate: 4 / 6 / 8 / 12 m */
+  const lens=[4,6,8,12], L=lens[(typeof rot==='number'?rot:0)&3];
+  const rail=new PH({color:0x8a96a0,shininess:70}),tie=new PH({color:0x6a4a2a,shininess:10}),
+        steel=new PH({color:0x4a5560,shininess:40});
+  const deck=new T.Mesh(new T.BoxGeometry(2.4,.15,L),steel);deck.position.set(0,.5,0);g.add(deck);
+  const nTies=Math.max(5,Math.round(L/.55));
+  for(let i=0;i<=nTies;i++){
+    const z=-L/2+i*(L/nTies);
+    const t=new T.Mesh(new T.BoxGeometry(2.2,.08,.2),tie);t.position.set(0,.6,z);g.add(t);
+  }
+  for(const x of[-.45,.45]){const r=new T.Mesh(new T.BoxGeometry(.1,.12,L),rail);r.position.set(x,.7,0);g.add(r);}
+  for(const s of[-1,1]){
+    for(const z of[-L/2*.8,L/2*.8]){
+      const p=new T.Mesh(new T.BoxGeometry(.12,1.2,.12),steel);p.position.set(s*1.1,.9,z);g.add(p);
+    }
+    const top=new T.Mesh(new T.BoxGeometry(.1,.1,L*.85),steel);top.position.set(s*1.1,1.45,0);g.add(top);
+  }
+  for(const z of[-L/2*.85,L/2*.85])for(const x of[-1,1]){
+    const leg=new T.Mesh(new T.BoxGeometry(.18,1.0,.18),steel);leg.position.set(x,.0,z);g.add(leg);
+  }
+  g.userData.rail='bridge';g.userData.railLen=L;g.userData.stack=1;
+  g.userData.nodes=[{x:0,y:.55,z:L/2,yaw:0},{x:0,y:.55,z:-L/2,yaw:Math.PI}];
+},{mode:'ground',bx:[2.5,1.6,4.2],slope:1,stack:1,rail:1,bridgeLen:1}],
+['Rail Bridge Curve',0,0,{scrap:5,titanium:2,copper:1},g=>{
+  /* curved bridge deck — same 90° as Rail Curve but elevated with sides */
+  const railM=new PH({color:0xb0b8c0,emissive:0x1a2028,shininess:90}),
+        tieM=new PH({color:0x5a4030,shininess:8}),
+        steel=new PH({color:0x4a5560,shininess:40});
+  const R=2.4, gauge=0.9, deckY=.5, nTie=12, nSeg=36;
+  for(let i=0;i<=nTie;i++){
+    const a=i/nTie*(Math.PI/2), s=Math.sin(a), c=Math.cos(a);
+    const cx=s*R, cz=c*R-R;
+    const deck=new T.Mesh(new T.BoxGeometry(2.2,.12,.28),steel);
+    deck.position.set(cx,deckY,cz);deck.rotation.y=-a;g.add(deck);
+    const tie=new T.Mesh(new T.BoxGeometry(1.2,.06,.16),tieM);
+    tie.position.set(cx,deckY+.1,cz);tie.rotation.y=-a;g.add(tie);
+    for(const side of[-1,1]){
+      const post=new T.Mesh(new T.BoxGeometry(.1,.7,.1),steel);
+      post.position.set(cx+side*1.0*s,deckY+.4,cz+side*1.0*c);g.add(post);
+    }
+  }
+  for(let i=0;i<nSeg;i++){
+    const a0=i/nSeg*(Math.PI/2), a1=(i+1)/nSeg*(Math.PI/2), mid=(a0+a1)*.5;
+    const s0=Math.sin(a0),c0=Math.cos(a0), s1=Math.sin(a1),c1=Math.cos(a1);
+    for(const side of[-1,1]){
+      const x0=s0*R+side*(gauge/2)*s0, z0=c0*R-R+side*(gauge/2)*c0;
+      const x1=s1*R+side*(gauge/2)*s1, z1=c1*R-R+side*(gauge/2)*c1;
+      const len=Math.hypot(x1-x0,z1-z0)+.02;
+      const rail=new T.Mesh(new T.BoxGeometry(.1,.1,len),railM);
+      rail.position.set((x0+x1)*.5,deckY+.18,(z0+z1)*.5);rail.rotation.y=-mid;g.add(rail);
+    }
+  }
+  /* legs at ends */
+  for(const [lx,lz] of[[0,0],[R,-R]]){
+    for(const sx of[-.8,.8]){
+      const leg=new T.Mesh(new T.BoxGeometry(.18,deckY,.18),steel);leg.position.set(lx+sx,deckY/2,lz);g.add(leg);
+    }
+  }
+  g.userData.rail='bridgeCurve';g.userData.railLen=R;g.userData.stack=1;
+  g.userData.nodes=[
+    {x:0,y:deckY,z:0,yaw:0},
+    {x:R,y:deckY,z:-R,yaw:Math.PI/2}
+  ];
+},{mode:'ground',bx:[2.9,1.4,2.9],slope:1,stack:1,rail:1}],
 ['Mining Locomotive',0,0,{scrap:6,titanium:3,copper:2,cobalt:1},g=>{
   const blk=new PH({color:0x1a1e22,shininess:40}),stl=new PH({color:0x5a6570,shininess:50}),yel=new PH({color:0xe0b020,shininess:40});
   bx(g,null,1.4,.55,2.8,blk,0,.55,0);
@@ -2486,6 +2548,8 @@ function addDecor(i,x,y,z,ry,ex){const o=D[i][5];let sup=null;
  else if(o.bx){const q=Math.round(ry/(pi/2))&1,w=q?o.bx[2]:o.bx[0],d=q?o.bx[0]:o.bx[2];e.box={x0:x-w/2,x1:x+w/2,y0:y,y1:y+o.bx[1],z0:z-d/2,z1:z+d/2};}
  decor.push(e);
  if(m.userData&&m.userData.train&&window.__regTrain)window.__regTrain(e);
+ /* mark rail nodes used when snapped */
+ if(ex&&ex.railSnap&&ex.railSnap.snapN)ex.railSnap.snapN.used=1;
  return e;}
 function rayBoxes(o,d,maxT){let best=null;const O=[o.x,o.y,o.z],V=[d.x,d.y,d.z];
  for(const q of placed){if(q.p.distanceTo(o)>maxT+14)continue;
@@ -2519,15 +2583,46 @@ function decorTarget(){
   if(o.side==='in'&&!inside)res.why='Place this inside a module';
   else if(o.side==='out'&&inside)res.why='Place this on an outer wall';else res.ok=true;
   return res;}
- const h=rayBoxes(org,cd,12),g=rayGround(org,cd,16);let p=null;
- if(h&&(!g||h.t<g.t)){if(h.n.y>.7)p=org.clone().addScaledVector(cd,h.t);else{res.why='Aim at the ground or a roof';return res;}}
- else if(g){p=g.p;p.x=Math.round(p.x*2)/2;p.z=Math.round(p.z*2)/2;p.y=groundY(p.x,p.z);}
+ const h=rayBoxes(org,cd,12),gnd=rayGround(org,cd,16);let p=null;
+ if(h&&(!gnd||h.t<gnd.t)){if(h.n.y>.7)p=org.clone().addScaledVector(cd,h.t);else{res.why='Aim at the ground or a roof';return res;}}
+ else if(gnd){p=gnd.p;p.x=Math.round(p.x*2)/2;p.z=Math.round(p.z*2)/2;p.y=groundY(p.x,p.z);}
  else{res.why='Aim at the ground';return res;}
  res.p=p;res.ry=q4;
- /* slope pitch only for pieces marked slope:1 (straight / incline / decline) */
+ /* ---- rail connecting nodes: snap to open ends of existing track ---- */
+ if(o.rail){
+   let best=null,bd=3.2;
+   const myNodes=o.nodes||[{x:0,y:0,z:1.4,yaw:0}];
+   for(const e of decor){
+     if(!e.m||!e.m.userData||!e.m.userData.nodes)continue;
+     const nodes=e.m.userData.nodes, ery=e.ry||0, erx=e.rx||0;
+     for(const n of nodes){
+       if(n.used)continue;
+       /* world position of existing node */
+       const cos=Math.cos(ery),sin=Math.sin(ery);
+       const wx=e.x+n.x*cos+n.z*sin, wz=e.z-n.x*sin+n.z*cos, wy=e.y+n.y;
+       const aim=p||org;
+       const d=Math.hypot(wx-aim.x,wz-aim.z)+Math.abs(wy-(aim.y||0))*.3;
+       if(d<bd){
+         /* attach my node 0 to this node, facing outward */
+         const outYaw=ery+(n.yaw||0)+Math.PI;
+         const my=myNodes[0]||{x:0,y:0,z:0,yaw:0};
+         const mcos=Math.cos(outYaw),msin=Math.sin(outYaw);
+         /* place so my node sits on their node */
+         const px=wx-(my.x*mcos+my.z*msin), pz=wz-(-my.x*msin+my.z*mcos), py=wy-my.y;
+         best={p:new T.Vector3(px,py,pz),ry:outYaw,rx:erx,snap:e,snapN:n,d};
+         bd=d;
+       }
+     }
+   }
+   if(best){
+     res.p=best.p;res.ry=best.ry;res.rx=best.rx||0;res.ok=true;res.railSnap=best;
+     return res;
+   }
+ }
+ /* slope pitch for slope:1 pieces */
  if(o.slope){
    const half=(o.bx?o.bx[2]:2.8)*0.4;
-   const fx=-Math.sin(q4), fz=-Math.cos(q4);
+   const fx=-Math.sin(res.ry), fz=-Math.cos(res.ry);
    const yF=groundY(p.x+fx*half,p.z+fz*half), yB=groundY(p.x-fx*half,p.z-fz*half);
    res.rx=Math.atan2(yB-yF, half*2);
    p.y=(yF+yB)*0.5;
@@ -2536,15 +2631,13 @@ function decorTarget(){
  if(isDry(new T.Vector3(p.x,p.y+1,p.z)))res.why='Exterior item — place it outside';
  else {
    res.ok=true;
-   /* stackable rail bridges: snap height to nearby bridge/rail top so you can chain them at any height */
    if(o.stack){
      let top=p.y;
      for(const e of decor){
        if(!e.m||!e.m.userData||!e.m.userData.rail)continue;
        const d=Math.hypot(e.x-p.x,e.z-p.z);
-       if(d<5.5){const ey=(e.y||0)+(e.m.userData.rail==='bridge'?1.0:0.2);if(ey>top)top=ey;}
+       if(d<5.5){const ey=(e.y||0)+(e.m.userData.stack?0.55:0.15);if(ey>top)top=ey;}
      }
-     /* also allow free height from aim point if looking higher */
      if(h&&h.t){const hp=org.clone().addScaledVector(cd,h.t);if(hp.y>top)top=hp.y;}
      p.y=top;res.p=p;
    }
@@ -2554,7 +2647,7 @@ function placeDecor(){
  const t=decTgt;if(!t||!t.p||!t.ok){toast(t&&t.why?t.why:'Cannot place here','w');return false;}
  if(!can(sel)){toast('Need more materials','w');return false;}
  if(!creative)for(const k in D[sel][3])inv[k]-=D[sel][3][k];
- addDecor(sel,t.p.x,t.p.y,t.p.z,t.ry,t.sup||{rx:t.rx});
+ addDecor(sel,t.p.x,t.p.y,t.p.z,t.ry,Object.assign({},t.sup||{},{rx:t.rx,railSnap:t.railSnap}));
  toast('Placed: '+D[sel][0],'a');blip(640,.2);refresh();saveDirty=true;saveGame(true);return true;}
 function updDecorLights(dt){dlT-=dt;if(dlT>0)return;dlT=.35;
  const c=decor.filter(o=>D[o.i][5].lit).map(o=>({o,d:Math.hypot(o.x-cam.position.x,o.y-cam.position.y,o.z-cam.position.z)})).sort((a,b)=>a.d-b.d);
