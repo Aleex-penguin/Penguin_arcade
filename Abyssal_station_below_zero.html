@@ -1923,29 +1923,40 @@ const D=[
   g.userData.rail='straight';g.userData.railLen=2.8;
 },{sec:'Railway',mode:'ground',bx:[1.6,.3,3.0],slope:1}],
 ['Rail Curve',0,0,{scrap:2,titanium:1},g=>{
-  /* 90° curve using the same rail/tie proportions as the mine */
-  const rail=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80}),
-        tie=new PH({color:0x6a4420,shininess:8});
-  const R=2.5, nTies=14, gauge=0.9;
-  for(let i=0;i<=nTies;i++){
-    const a=i/nTies*(Math.PI/2), c=Math.cos(a), s=Math.sin(a);
+  /* 90° curve: rails keep full gauge at both ends (offset along track normal, not radius mix-up) */
+  const railM=new PH({color:0xb0b8c0,emissive:0x1a2028,shininess:90,specular:0xe8eef4}),
+        tieM=new PH({color:0x5a4030,shininess:8}),
+        clipM=new PH({color:0x3a444c,shininess:50});
+  const R=2.4, gauge=0.9, nTie=12, nSeg=40;
+  for(let i=0;i<=nTie;i++){
+    const a=i/nTie*(Math.PI/2), s=Math.sin(a), c=Math.cos(a);
+    /* centerline */
     const cx=s*R, cz=c*R-R;
-    const t=bx(g,null,1.5,.1,.3,tie,cx,.05,cz);t.rotation.y=-a;
-  }
-  const nSeg=20;
-  for(let i=0;i<nSeg;i++){
-    const a0=i/nSeg*(Math.PI/2), a1=(i+1)/nSeg*(Math.PI/2), mid=(a0+a1)/2;
-    const c0=Math.cos(a0),s0=Math.sin(a0), c1=Math.cos(a1),s1=Math.sin(a1);
+    /* tangent = (c, -s), normal = (s, c)  — keeps gauge at both ends */
+    const tie=new T.Mesh(new T.BoxGeometry(1.2,.06,.16),tieM);
+    tie.position.set(cx,.03,cz);tie.rotation.y=-a;g.add(tie);
     for(const side of[-1,1]){
-      const x0=s0*R+side*(gauge/2)*c0, z0=c0*R-R+side*(gauge/2)*s0;
-      const x1=s1*R+side*(gauge/2)*c1, z1=c1*R-R+side*(gauge/2)*s1;
-      const len=Math.hypot(x1-x0,z1-z0)+.02;
-      const seg=bx(g,null,.14,.14,len,rail,(x0+x1)/2,.14,(z0+z1)/2);
-      seg.rotation.y=-mid;
+      const lx=cx+side*(gauge/2)*s, lz=cz+side*(gauge/2)*c;
+      const cl=new T.Mesh(new T.BoxGeometry(.14,.025,.1),clipM);
+      cl.position.set(lx,.065,lz);cl.rotation.y=-a;g.add(cl);
     }
   }
-  g.userData.rail='curve';g.userData.railLen=2.5;
-},{mode:'ground',bx:[2.8,.3,2.8],slope:1}],
+  for(let i=0;i<nSeg;i++){
+    const a0=i/nSeg*(Math.PI/2), a1=(i+1)/nSeg*(Math.PI/2), mid=(a0+a1)*.5;
+    const s0=Math.sin(a0),c0=Math.cos(a0), s1=Math.sin(a1),c1=Math.cos(a1);
+    const sm=Math.sin(mid),cm=Math.cos(mid);
+    for(const side of[-1,1]){
+      const x0=s0*R+side*(gauge/2)*s0, z0=c0*R-R+side*(gauge/2)*c0;
+      const x1=s1*R+side*(gauge/2)*s1, z1=c1*R-R+side*(gauge/2)*c1;
+      const len=Math.hypot(x1-x0,z1-z0)+.02;
+      const rail=new T.Mesh(new T.BoxGeometry(.1,.1,len),railM);
+      rail.position.set((x0+x1)*.5,.1,(z0+z1)*.5);
+      rail.rotation.y=-mid;
+      g.add(rail);
+    }
+  }
+  g.userData.rail='curve';g.userData.railLen=2.4;
+},{mode:'ground',bx:[2.7,.25,2.7],slope:1}],
 ['Rail Switch',0,0,{scrap:3,titanium:2},g=>{
   /* Y-switch, mine track materials */
   const rail=new PH({color:0x8a96a0,emissive:0x2a343c,shininess:80}),
@@ -2004,8 +2015,8 @@ const D=[
   for(const s of[-1,1]){bx(g,null,.12,1.2,.12,steel,s*1.1,.9,1.6);bx(g,null,.12,1.2,.12,steel,s*1.1,.9,-1.6);
     bx(g,null,.1,.1,3.4,steel,s*1.1,1.45,0);}
   for(const z of[-1.7,1.7])for(const x of[-1.0,1.0])bx(g,null,.18,1.0,.18,steel,x,.0,z);
-  g.userData.rail='bridge';
-},{mode:'ground',bx:[2.5,1.6,4.2]}],
+  g.userData.rail='bridge';g.userData.stack=1;
+},{mode:'ground',bx:[2.5,1.6,4.2],slope:1,stack:1}],
 ['Mining Locomotive',0,0,{scrap:6,titanium:3,copper:2,cobalt:1},g=>{
   const blk=new PH({color:0x1a1e22,shininess:40}),stl=new PH({color:0x5a6570,shininess:50}),yel=new PH({color:0xe0b020,shininess:40});
   bx(g,null,1.4,.55,2.8,blk,0,.55,0);
@@ -2465,7 +2476,7 @@ function addDecor(i,x,y,z,ry,ex){const o=D[i][5];let sup=null;
  if(o.mode==='support'){if(ex&&ex.hs&&ex.L===o.len)sup={L:ex.L,hs:ex.hs.slice(),es:(ex.es||[]).slice()};else{const c=supHeights(x,y,z,ry,o.len);sup={L:c.L,hs:c.hs,es:c.es};}SUPH=sup;}
  const m=make(i),e={i,x,y,z,ry,m,box:null,boxes:null,sup,cd:0,rx:0};m.position.set(x,y,z);m.rotation.y=ry;
  if(ex&&ex.rx!=null){m.rotation.x=ex.rx;e.rx=ex.rx;}
- else if(o.slope||(String(D[i][0]).indexOf('Rail')===0)){
+ else if(o.slope){
    const half=(o.bx?o.bx[2]:2.8)*0.4, fx=-Math.sin(ry), fz=-Math.cos(ry);
    const yF=groundY(x+fx*half,z+fz*half), yB=groundY(x-fx*half,z-fz*half);
    const rx=Math.atan2(yB-yF, half*2);m.rotation.x=rx;e.rx=rx;m.position.y=(yF+yB)*0.5;e.y=m.position.y;
@@ -2513,17 +2524,31 @@ function decorTarget(){
  else if(g){p=g.p;p.x=Math.round(p.x*2)/2;p.z=Math.round(p.z*2)/2;p.y=groundY(p.x,p.z);}
  else{res.why='Aim at the ground';return res;}
  res.p=p;res.ry=q4;
- /* slope pitch for railway pieces so tracks follow inclines/declines */
- if(o.slope||(o.mode==='ground'&&D[sel][0]&&String(D[sel][0]).indexOf('Rail')===0)){
-   const half=(D[sel][5].bx?D[sel][5].bx[2]:2.8)*0.4;
+ /* slope pitch only for pieces marked slope:1 (straight / incline / decline) */
+ if(o.slope){
+   const half=(o.bx?o.bx[2]:2.8)*0.4;
    const fx=-Math.sin(q4), fz=-Math.cos(q4);
    const yF=groundY(p.x+fx*half,p.z+fz*half), yB=groundY(p.x-fx*half,p.z-fz*half);
    res.rx=Math.atan2(yB-yF, half*2);
-   /* average height so the piece sits on the slope */
    p.y=(yF+yB)*0.5;
    res.p=p;
  }
- if(isDry(new T.Vector3(p.x,p.y+1,p.z)))res.why='Exterior item — place it outside';else res.ok=true;
+ if(isDry(new T.Vector3(p.x,p.y+1,p.z)))res.why='Exterior item — place it outside';
+ else {
+   res.ok=true;
+   /* stackable rail bridges: snap height to nearby bridge/rail top so you can chain them at any height */
+   if(o.stack){
+     let top=p.y;
+     for(const e of decor){
+       if(!e.m||!e.m.userData||!e.m.userData.rail)continue;
+       const d=Math.hypot(e.x-p.x,e.z-p.z);
+       if(d<5.5){const ey=(e.y||0)+(e.m.userData.rail==='bridge'?1.0:0.2);if(ey>top)top=ey;}
+     }
+     /* also allow free height from aim point if looking higher */
+     if(h&&h.t){const hp=org.clone().addScaledVector(cd,h.t);if(hp.y>top)top=hp.y;}
+     p.y=top;res.p=p;
+   }
+ }
  return res;}
 function placeDecor(){
  const t=decTgt;if(!t||!t.p||!t.ok){toast(t&&t.why?t.why:'Cannot place here','w');return false;}
