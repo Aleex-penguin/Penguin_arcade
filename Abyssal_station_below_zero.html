@@ -2844,7 +2844,12 @@ let iM=0,bd=1e9;MF.forEach((s,i)=>{if(i>iW){const d=hyp(s.x-272,s.z-ZC);if(d<bd)
 const runs=[{F:MF,to:iM,main:1}].concat(SF.map(f=>({F:f,to:f.length-1})));
 const B=[];
 runs.forEach((r,ri)=>r.F.forEach((s,i)=>{const hz=hyp(s.tx,s.tz)||1;s.ri=ri;s.i=i;s.rx=s.tz/hz;s.rz=-s.tx/hz;
- s.stem=s.x>270.5&&s.y>-3;s.skip=i>r.to||(r.main&&i>iW&&s.x>=229&&s.y>-11);s.cut=ri===0&&s.y>-12.5&&inCut(s.x,s.z);s.W=s.cut?CHW:3.6;s.up=0;s.nc=0;s.sk=[0,0];if(!s.skip)B.push(s);}));
+ s.stem=false; /* no surface stem – portals handle the only surface exits */
+ s.skip=i>r.to; /* only skip past the end of each run */
+ s.cut=false; /* no open cut */
+ s.W=3.8; /* consistent tunnel half-width */
+ s.up=s.y>-4; /* only the last few metres near portals are treated as "up" */
+ s.nc=0;s.sk=[0,0];if(!s.skip)B.push(s);}));
 /* crossings: bridge deck on the upper track, open roof on the lower, openings where tracks merge */
 for(const s of B){if(s.stem||s.x>270.5)continue;
  for(const q of B){if(q===s||q.stem)continue;if(q.ri===s.ri&&Math.abs(q.i-s.i)<25)continue;
@@ -2858,7 +2863,7 @@ const FL=[],RL=[],TI=[],WD=[],LM=[],DK=[],WP=[],WI=[],FP=[],FI=[],UG=new Map(),U
 const qd=(P,I,a,b,c,d)=>{const k=P.length/3;P.push(...a,...b,...c,...d);I.push(k,k+1,k+2,k,k+2,k+3);};
 const pt=(s,k,h)=>[s.x+s.rx*s.W*k,NY+s.y+h,s.z+s.rz*s.W*k];
 for(const s of B){mk(s);add(TI,0,.05,0,1.5,.1,.3);add(RL,-.45,.14,0,.14,.14,1.4);add(RL,.45,.14,0,.14,.14,1.4);
- if(s.stem||s.x>270.5||s.i%2)continue;
+ /* full tunnel – no longer skip surface or every-other segment */
  const key=Math.floor(s.x/4)+','+Math.floor(s.z/4);if(!UG.has(key))UG.set(key,[]);UG.get(key).push({x:s.x,y:NY+s.y,z:s.z,r2:s.cut?30:17,cut:s.cut});
  UB.x0=Math.min(UB.x0,s.x-6);UB.x1=Math.max(UB.x1,s.x+6);UB.z0=Math.min(UB.z0,s.z-6);UB.z1=Math.max(UB.z1,s.z+6);
  if(s.up){add(DK,0,-.25,0,2*s.W-.4,.5,2.4);add(DK,-(s.W-.3),-1,0,.4,1.6,2.4);add(DK,s.W-.3,-1,0,.4,1.6,2.4);}
@@ -2867,29 +2872,33 @@ for(const s of B){mk(s);add(TI,0,.05,0,1.5,.1,.3);add(RL,-.45,.14,0,.14,.14,1.4)
  for(const sg of[-1,1]){if(s.sk[sg>0?1:0])continue;
   const x=s.x+s.rx*sg*(s.W+.2),z=s.z+s.rz*sg*(s.W+.2),ex=Math.abs(s.tx)*1.2+Math.abs(s.rx)*.35,ez=Math.abs(s.tz)*1.2+Math.abs(s.rz)*.35;
   nxBox(NXB,x-ex,x+ex,NY+s.y-.5,NY+s.y+TH,z-ez,z+ez);}
- if(s.i%12===0){if(!s.nc)add(LM,0,TH-.9,.3,1,1,1);
-  if(!s.up&&!s.nc){add(WD,-(s.W-.2),TH/2-.1,0,.3,TH-.2,.3);add(WD,s.W-.2,TH/2-.1,0,.3,TH-.2,.3);add(WD,0,TH-.2,0,2*s.W-.4,.3,.35);}}}
+ if(s.i%5===0&&!s.up){ /* denser timber every ~5 segments */
+  add(LM,0,TH-.85,.2,1,1,1);
+  add(WD,-(s.W-.25),TH/2-.05,0,.28,TH-.15,.28); /* left upright */
+  add(WD,s.W-.25,TH/2-.05,0,.28,TH-.15,.28); /* right upright */
+  add(WD,0,TH-.25,0,2*s.W-.5,.28,.32); /* crossbeam */
+  /* optional lower sill */
+  if(s.i%10===0){add(WD,-(s.W-.25),.35,0,.22,.7,.22);add(WD,s.W-.25,.35,0,.22,.7,.22);}
+ }}
 /* continuous tunnel shell, built as strips so bends and slopes have no gaps */
-runs.forEach(r=>{let prev=null;for(let i=0;i<=r.to;i+=2){const s=r.F[i];if(!s||s.skip||s.stem||s.x>270.5){prev=null;continue;}
- if(prev&&i-prev.i<=2){const a=prev,b=s;
-  if(!a.up&&!b.up)qd(FP,FI,pt(a,-1,0),pt(a,1,0),pt(b,1,0),pt(b,-1,0));
-  if(!a.cut&&!b.cut){
-   if(!a.nc&&!b.nc)qd(WP,WI,pt(a,-1,TH),pt(a,1,TH),pt(b,1,TH),pt(b,-1,TH));
-   if(!a.sk[0]&&!b.sk[0])qd(WP,WI,pt(a,-1,0),pt(a,-1,TH),pt(b,-1,TH),pt(b,-1,0));
-   if(!a.sk[1]&&!b.sk[1])qd(WP,WI,pt(a,1,0),pt(a,1,TH),pt(b,1,TH),pt(b,1,0));}}
+runs.forEach(r=>{let prev=null;for(let i=0;i<=r.to;i+=1){const s=r.F[i];if(!s||s.skip){prev=null;continue;}
+ if(prev){const a=prev,b=s;
+  /* floor always */
+  qd(FP,FI,pt(a,-1,0),pt(a,1,0),pt(b,1,0),pt(b,-1,0));
+  /* full tunnel shell when not right at a surface portal */
+  if(!a.up&&!b.up){
+   qd(WP,WI,pt(a,-1,TH),pt(a,1,TH),pt(b,1,TH),pt(b,-1,TH)); /* ceiling */
+   qd(WP,WI,pt(a,-1,0),pt(a,-1,TH),pt(b,-1,TH),pt(b,-1,0)); /* left wall */
+   qd(WP,WI,pt(a,1,0),pt(a,1,TH),pt(b,1,TH),pt(b,1,0)); /* right wall */
+  }
+ }
  prev=s;}});
 const mkMesh=(P,I,m)=>{if(!I.length)return;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();const me=new T.Mesh(g,m);me.frustumCulled=false;glG.add(me);};
-mkMesh(WP,WI,PM(0x3f4b55,{flatShading:true,side:T.DoubleSide}));mkMesh(FP,FI,PM(0x4b555d,{shininess:8,side:T.DoubleSide}));
+mkMesh(WP,WI,PM(0x3a4550,{flatShading:true,side:T.DoubleSide,shininess:6})); /* rock walls */
+mkMesh(FP,FI,PM(0x2e363c,{shininess:4,side:T.DoubleSide})); /* dark mine floor */
 const BG=new T.BoxGeometry(1,1,1),inst=(g,m,a)=>{if(!a.length)return;const im=new T.InstancedMesh(g,m,a.length);a.forEach((x,i)=>im.setMatrixAt(i,x));im.frustumCulled=false;glG.add(im);};
 inst(BG,PM(0x8a96a0,{emissive:0x2a343c,shininess:80}),RL);inst(BG,PM(0x6a4420,{shininess:8}),TI);inst(BG,glM.wood,WD);inst(BG,glM.wood,DK);inst(new T.SphereGeometry(.2,6,5),glM.lamp,LM);
-/* open cut: retaining walls, headwall, buffer stops */
-const ramp=xq=>{for(let i=0;i<iW;i++){const a=MF[i],b=MF[i+1];if(a.x>=xq&&b.x<xq)return a.y+(b.y-a.y)*(a.x-xq)/((a.x-b.x)||1);}return 0;};
-for(let xc=CX0+1;xc<CX1;xc+=2){const yf=NY+ramp(xc);for(const sg of[-1,1]){const zc=ZC+sg*(CHW+.3),top=Math.max(NY+.5,elevation(xc,zc)+.7),bot=yf-1.6;
- Bx(glG,2.06,top-bot,.6,glM.rock2,xc,(top+bot)/2,zc);nxBox(NXB,xc-1.03,xc+1.03,bot,top,zc-.3,zc+.3);}}
-{const xc=CX0-.8,yf=NY+ramp(CX0),top=Math.max(NY+.5,elevation(xc,ZC)+.9),w=CHW+.6-3.6;
- for(const sg of[-1,1]){const zc=ZC+sg*(3.6+w/2);Bx(glG,1.6,top-(yf-1.6),w,glM.rock2,xc,(top+yf-1.6)/2,zc);nxBox(NXB,xc-.8,xc+.8,yf-1.6,top,zc-w/2,zc+w/2);}
- Bx(glG,1.6,top-(yf+TH),2*(CHW+.6),glM.rock2,xc,(top+yf+TH)/2,ZC);}
-Bx(glG,.5,1,2.6,glM.rust,310.8,NY+.5,ZC);Bx(glG,.3,.3,.3,glM.steel,310.4,NY+1.2,ZC-.8);Sp(glG,.16,BM(0xff3b2a),310.4,NY+1.3,ZC);
+/* open-cut retaining walls removed – surface is continuous snow/rock except at wooden portals */
 SF.forEach(f=>{const e=f[f.length-1];const g=new T.Group();g.position.set(e.x,NY+e.y,e.z);g.rotation.y=e.yaw;glG.add(g);
  Bx(g,2.6,.9,.4,glM.rust,0,.5,1.2);Bx(g,.2,.7,.2,glM.steel,.9,.4,.7);Bx(g,.2,.7,.2,glM.steel,-.9,.4,.7);Sp(g,.16,BM(0xff3b2a),0,1.2,1.2);
  const s0=f[6];const g2=new T.Group();g2.position.set(s0.x+s0.rx*2.9,NY+s0.y,s0.z+s0.rz*2.9);glG.add(g2);Cy(g2,.05,.05,1.6,glM.steel,0,.8,0,6);Sp(g2,.18,BM(0x6ff0c0),0,1.7,0);});
